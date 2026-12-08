@@ -1,0 +1,170 @@
+-- =============================================================================
+-- Royal Bawarchi - Supabase Postgres Schema, Storage Bucket & RLS Policies
+-- Run this script once in the Supabase SQL Editor before running `npm run seed`.
+-- =============================================================================
+
+-- 1. Media Assets Table (Media Library synced with Supabase Storage)
+create table if not exists public.media_assets (
+  id text primary key,
+  name text not null,
+  url text not null,
+  storage_path text not null unique,
+  mime_type text not null default 'image/png',
+  size_bytes bigint not null default 0,
+  category text not null default 'general'
+    check (category in ('tiffin', 'catering', 'hero', 'brand', 'flyer', 'general')),
+  created_at timestamptz not null default now()
+);
+
+-- 2. Active Weekly Tiffin Metadata
+create table if not exists public.tiffin_weeks (
+  id text primary key default 'active-week',
+  week_label text not null,
+  tuesday_label text not null default 'Tuesday Delivery • Weekdays',
+  friday_label text not null default 'Friday Delivery • Weekends',
+  announcement text not null default '',
+  is_published boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+-- 3. Tiffin Dishes & Weekly Assignments (3 Tuesday + 3 Friday + Catalog)
+create table if not exists public.tiffin_items (
+  id text primary key,
+  name text not null,
+  accompaniment text not null default '+ Rice / Naan',
+  description text not null default '',
+  category text not null default 'non-veg'
+    check (category in ('non-veg', 'veg')),
+  is_popular boolean not null default false,
+  delivery_day text not null default 'catalog'
+    check (delivery_day in ('tuesday', 'friday', 'catalog')),
+  slot_order integer not null default 0,
+  is_active boolean not null default true,
+  image_url text not null,
+  media_asset_id text references public.media_assets(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+-- 4. Catering Offerings (Quote-based trays, no public prices)
+create table if not exists public.catering_items (
+  id text primary key,
+  name text not null,
+  description text not null default '',
+  category text not null default 'Signature Trays',
+  dietary text not null default 'non-veg'
+    check (dietary in ('non-veg', 'veg')),
+  serves_small text not null default 'Serves 10–12',
+  serves_medium text not null default 'Serves 20–25',
+  serves_large text not null default 'Serves 35–45',
+  is_popular boolean not null default false,
+  is_available boolean not null default true,
+  sort_order integer not null default 0,
+  image_url text not null,
+  media_asset_id text references public.media_assets(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+-- 5. Tiffin Orders (Stripe Checkout Records)
+create table if not exists public.tiffin_orders (
+  id text primary key,
+  stripe_session_id text not null unique,
+  customer_name text not null,
+  customer_phone text not null,
+  customer_email text not null,
+  delivery_address text not null,
+  delivery_notes text default '',
+  plan_type text not null check (plan_type in ('full_meal', 'curry_only')),
+  size text not null check (size in ('medium', 'large')),
+  duration text not null check (duration in ('weekly', 'monthly')),
+  non_veg_pro boolean not null default false,
+  total_amount_cents integer not null,
+  status text not null default 'pending' check (status in ('pending', 'paid', 'demo_paid')),
+  week_label text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- Indexes for fast menu queries
+create index if not exists idx_tiffin_items_day_order on public.tiffin_items (delivery_day, slot_order);
+create index if not exists idx_catering_items_available_order on public.catering_items (is_available, sort_order);
+create index if not exists idx_media_assets_created on public.media_assets (created_at desc);
+
+-- =============================================================================
+-- Row Level Security (RLS)
+-- =============================================================================
+alter table public.media_assets enable row level security;
+alter table public.tiffin_weeks enable row level security;
+alter table public.tiffin_items enable row level security;
+alter table public.catering_items enable row level security;
+alter table public.tiffin_orders enable row level security;
+
+-- Public read access for storefront menus and media library images
+drop policy if exists "Public can read media_assets" on public.media_assets;
+create policy "Public can read media_assets"
+  on public.media_assets for select using (true);
+
+drop policy if exists "Public can read tiffin_weeks" on public.tiffin_weeks;
+create policy "Public can read tiffin_weeks"
+  on public.tiffin_weeks for select using (true);
+
+drop policy if exists "Public can read tiffin_items" on public.tiffin_items;
+create policy "Public can read tiffin_items"
+  on public.tiffin_items for select using (true);
+
+drop policy if exists "Public can read catering_items" on public.catering_items;
+create policy "Public can read catering_items"
+  on public.catering_items for select using (true);
+
+-- Authenticated Admin full write access
+drop policy if exists "Authenticated admin manages media_assets" on public.media_assets;
+create policy "Authenticated admin manages media_assets"
+  on public.media_assets for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin manages tiffin_weeks" on public.tiffin_weeks;
+create policy "Authenticated admin manages tiffin_weeks"
+  on public.tiffin_weeks for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin manages tiffin_items" on public.tiffin_items;
+create policy "Authenticated admin manages tiffin_items"
+  on public.tiffin_items for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin manages catering_items" on public.catering_items;
+create policy "Authenticated admin manages catering_items"
+  on public.catering_items for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin reads orders" on public.tiffin_orders;
+create policy "Authenticated admin reads orders"
+  on public.tiffin_orders for select to authenticated using (true);
+
+-- =============================================================================
+-- Storage Bucket Setup (`royal-bawarchi-media`)
+-- =============================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'royal-bawarchi-media',
+  'royal-bawarchi-media',
+  true,
+  15728640, -- 15 MB
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']
+)
+on conflict (id) do update
+set public = true;
+
+drop policy if exists "Public read royal-bawarchi-media" on storage.objects;
+create policy "Public read royal-bawarchi-media"
+  on storage.objects for select
+  using (bucket_id = 'royal-bawarchi-media');
+
+drop policy if exists "Authenticated write royal-bawarchi-media" on storage.objects;
+create policy "Authenticated write royal-bawarchi-media"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'royal-bawarchi-media');
+
+drop policy if exists "Authenticated update royal-bawarchi-media" on storage.objects;
+create policy "Authenticated update royal-bawarchi-media"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'royal-bawarchi-media');
+
+drop policy if exists "Authenticated delete royal-bawarchi-media" on storage.objects;
+create policy "Authenticated delete royal-bawarchi-media"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'royal-bawarchi-media');
