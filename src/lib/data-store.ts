@@ -12,6 +12,8 @@ import {
 } from "./supabase/server";
 import type {
   CateringItem,
+  CateringQuoteRecord,
+  KitchenSettings,
   MediaAsset,
   StoreSnapshot,
   TiffinItem,
@@ -44,7 +46,9 @@ async function readLocalStore(): Promise<StoreSnapshot> {
       tiffinItems: parsed.tiffinItems ?? fallback.tiffinItems,
       cateringItems: parsed.cateringItems ?? fallback.cateringItems,
       mediaAssets: parsed.mediaAssets ?? fallback.mediaAssets,
-      orders: parsed.orders ?? [],
+      orders: parsed.orders ?? fallback.orders,
+      cateringQuotes: parsed.cateringQuotes ?? fallback.cateringQuotes,
+      kitchenSettings: parsed.kitchenSettings ?? fallback.kitchenSettings,
     };
   } catch {
     const fresh = cloneInitialStore();
@@ -83,8 +87,18 @@ export interface LivePortalData {
   storageMode: "supabase" | "local";
 }
 
+export interface AdminOperationsData {
+  tiffinOrders: TiffinOrderRecord[];
+  cateringQuotes: CateringQuoteRecord[];
+  kitchenSettings: KitchenSettings;
+  storageMode: "supabase" | "local";
+}
+
 function shapePortalData(
-  snapshot: Omit<StoreSnapshot, "orders">,
+  snapshot: Pick<
+    StoreSnapshot,
+    "week" | "tiffinItems" | "cateringItems" | "mediaAssets"
+  >,
   storageMode: "supabase" | "local"
 ): LivePortalData {
   const sortedTiffin = [...snapshot.tiffinItems].sort(
@@ -174,6 +188,61 @@ export async function getLivePortalData(): Promise<LivePortalData> {
   return shapePortalData(local, "local");
 }
 
+export async function getAdminOperationsData(): Promise<AdminOperationsData> {
+  const fallback = cloneInitialStore();
+
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      try {
+        const [ordersRes, quotesRes, settingsRes] = await Promise.all([
+          supabase
+            .from("tiffin_orders")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("catering_quotes")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("kitchen_settings")
+            .select("*")
+            .eq("id", "default")
+            .maybeSingle(),
+        ]);
+
+        if (!ordersRes.error && !quotesRes.error) {
+          return {
+            tiffinOrders: (ordersRes.data as TiffinOrderRecord[]) ?? [],
+            cateringQuotes: (quotesRes.data as CateringQuoteRecord[]) ?? [],
+            kitchenSettings:
+              (settingsRes.data as KitchenSettings | null) ??
+              fallback.kitchenSettings,
+            storageMode: "supabase",
+          };
+        }
+      } catch (err) {
+        console.error(
+          "[Royal Bawarchi] Supabase operations query failed, using local fallback:",
+          err
+        );
+      }
+    }
+  }
+
+  const local = await readLocalStore();
+  return {
+    tiffinOrders: [...local.orders].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at)
+    ),
+    cateringQuotes: [...local.cateringQuotes].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at)
+    ),
+    kitchenSettings: local.kitchenSettings,
+    storageMode: "local",
+  };
+}
+
 export async function publishTiffinMenu(payload: {
   week: Partial<TiffinWeek>;
   items: TiffinItem[];
@@ -214,7 +283,6 @@ export async function publishTiffinMenu(payload: {
         updated_at: now,
       }));
 
-      // Remove items deleted by admin
       const { data: existingRows } = await supabase
         .from("tiffin_items")
         .select("id");
@@ -374,7 +442,10 @@ export async function uploadMediaAsset(params: {
   }
 
   const ext = inferExtension(params.mimeType, params.originalName);
-  const base = sanitizeFilename(path.basename(params.originalName, path.extname(params.originalName))) || "dish";
+  const base =
+    sanitizeFilename(
+      path.basename(params.originalName, path.extname(params.originalName))
+    ) || "dish";
   const uniqueId = crypto.randomUUID().slice(0, 8);
   const filename = `${Date.now()}-${base}-${uniqueId}${ext}`;
   const storagePath = `uploads/${filename}`;
@@ -424,7 +495,6 @@ export async function uploadMediaAsset(params: {
     }
   }
 
-  // Local fallback mode: store file in uploads dir and record in local-store.json
   const uploadsDir = getLocalUploadsDir();
   await fs.mkdir(uploadsDir, { recursive: true });
   const targetFile = path.join(uploadsDir, filename);
@@ -450,31 +520,89 @@ export async function uploadMediaAsset(params: {
 export async function saveTiffinOrder(
   order: TiffinOrderRecord
 ): Promise<TiffinOrderRecord> {
+  const normalized: TiffinOrderRecord = {
+    ...order,
+    delivery_status: order.delivery_status || "active",
+    source: order.source || "web",
+  };
+
   if (isSupabaseConfigured()) {
     const supabase = await getWriteSupabaseClient();
     if (supabase) {
       const { error } = await supabase
         .from("tiffin_orders")
-        .upsert(order, { onConflict: "stripe_session_id" });
+        .upsert(normalized, { onConflict: "stripe_session_id" });
       if (error) {
         console.error("[Royal Bawarchi] Failed saving order to Supabase:", error);
       } else {
-        return order;
+        return normalized;
       }
     }
   }
 
   const local = await readLocalStore();
   const idx = local.orders.findIndex(
-    (o) => o.stripe_session_id === order.stripe_session_id
+    (o) =>
+      o.id === normalized.id ||
+      o.stripe_session_id === normalized.stripe_session_id
   );
   if (idx >= 0) {
-    local.orders[idx] = order;
+    local.orders[idx] = normalized;
   } else {
-    local.orders = [order, ...local.orders];
+    local.orders = [normalized, ...local.orders];
   }
   await writeLocalStore(local);
-  return order;
+  return normalized;
+}
+
+export async function updateTiffinOrder(
+  id: string,
+  patch: Partial<
+    Pick<
+      TiffinOrderRecord,
+      | "customer_name"
+      | "customer_phone"
+      | "customer_email"
+      | "delivery_address"
+      | "delivery_notes"
+      | "status"
+      | "delivery_status"
+    >
+  >
+): Promise<TiffinOrderRecord | null> {
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("tiffin_orders")
+        .update(patch)
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (!error && data) return data as TiffinOrderRecord;
+    }
+  }
+
+  const local = await readLocalStore();
+  const idx = local.orders.findIndex((o) => o.id === id);
+  if (idx < 0) return null;
+  local.orders[idx] = { ...local.orders[idx], ...patch };
+  await writeLocalStore(local);
+  return local.orders[idx];
+}
+
+export async function deleteTiffinOrder(id: string): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      await supabase.from("tiffin_orders").delete().eq("id", id);
+      return;
+    }
+  }
+
+  const local = await readLocalStore();
+  local.orders = local.orders.filter((o) => o.id !== id);
+  await writeLocalStore(local);
 }
 
 export async function getTiffinOrderBySessionId(
@@ -493,7 +621,123 @@ export async function getTiffinOrderBySessionId(
   }
 
   const local = await readLocalStore();
-  return (
-    local.orders.find((o) => o.stripe_session_id === sessionId) ?? null
-  );
+  return local.orders.find((o) => o.stripe_session_id === sessionId) ?? null;
+}
+
+export async function saveCateringQuote(
+  quote: CateringQuoteRecord
+): Promise<CateringQuoteRecord> {
+  const normalized: CateringQuoteRecord = {
+    ...quote,
+    id: quote.id || `quote-${crypto.randomUUID().slice(0, 10)}`,
+    status: quote.status || "quoted",
+    source: quote.source || "web",
+    created_at: quote.created_at || new Date().toISOString(),
+  };
+
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("catering_quotes")
+        .upsert(normalized, { onConflict: "id" });
+      if (error) {
+        console.error(
+          "[Royal Bawarchi] Failed saving catering quote to Supabase:",
+          error
+        );
+      } else {
+        return normalized;
+      }
+    }
+  }
+
+  const local = await readLocalStore();
+  const idx = local.cateringQuotes.findIndex((q) => q.id === normalized.id);
+  if (idx >= 0) {
+    local.cateringQuotes[idx] = normalized;
+  } else {
+    local.cateringQuotes = [normalized, ...local.cateringQuotes];
+  }
+  await writeLocalStore(local);
+  return normalized;
+}
+
+export async function updateCateringQuote(
+  id: string,
+  patch: Partial<
+    Pick<
+      CateringQuoteRecord,
+      | "customer_name"
+      | "customer_phone"
+      | "customer_email"
+      | "delivery_address"
+      | "fulfillment_type"
+      | "event_date"
+      | "guest_count"
+      | "notes"
+      | "status"
+    >
+  >
+): Promise<CateringQuoteRecord | null> {
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("catering_quotes")
+        .update(patch)
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (!error && data) return data as CateringQuoteRecord;
+    }
+  }
+
+  const local = await readLocalStore();
+  const idx = local.cateringQuotes.findIndex((q) => q.id === id);
+  if (idx < 0) return null;
+  local.cateringQuotes[idx] = { ...local.cateringQuotes[idx], ...patch };
+  await writeLocalStore(local);
+  return local.cateringQuotes[idx];
+}
+
+export async function deleteCateringQuote(id: string): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      await supabase.from("catering_quotes").delete().eq("id", id);
+      return;
+    }
+  }
+
+  const local = await readLocalStore();
+  local.cateringQuotes = local.cateringQuotes.filter((q) => q.id !== id);
+  await writeLocalStore(local);
+}
+
+export async function saveKitchenSettings(
+  settings: Partial<KitchenSettings>
+): Promise<KitchenSettings> {
+  const now = new Date().toISOString();
+  const nextSettings: KitchenSettings = {
+    id: "default",
+    kitchen_origin_address: (settings.kitchen_origin_address || "").trim(),
+    driver_whatsapp_number: (settings.driver_whatsapp_number || "").trim(),
+    updated_at: now,
+  };
+
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("kitchen_settings")
+        .upsert(nextSettings, { onConflict: "id" });
+      if (!error) return nextSettings;
+    }
+  }
+
+  const local = await readLocalStore();
+  local.kitchenSettings = nextSettings;
+  await writeLocalStore(local);
+  return nextSettings;
 }

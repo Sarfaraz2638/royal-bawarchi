@@ -4,6 +4,9 @@ export type TiffinDuration = "weekly" | "monthly";
 export type DietaryCategory = "non-veg" | "veg";
 export type DeliveryDay = "tuesday" | "friday" | "catalog";
 export type TraySize = "small" | "medium" | "large";
+export type TiffinDeliveryStatus = "active" | "paused" | "delivered" | "cancelled";
+export type CateringQuoteStatus = "quoted" | "confirmed" | "delivered" | "cancelled";
+export type FulfillmentType = "delivery" | "pickup";
 
 export interface MediaAsset {
   id: string;
@@ -79,8 +82,54 @@ export interface TiffinOrderRecord {
   non_veg_pro: boolean;
   total_amount_cents: number;
   status: "pending" | "paid" | "demo_paid";
+  delivery_status?: TiffinDeliveryStatus;
+  source?: "web" | "manual";
   week_label: string;
   created_at: string;
+}
+
+export interface CateringTraySelection {
+  item_id: string;
+  item_name: string;
+  size: TraySize;
+  quantity: number;
+}
+
+export interface CateringQuoteRecord {
+  id: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string;
+  delivery_address: string;
+  fulfillment_type: FulfillmentType;
+  event_date: string;
+  guest_count: string;
+  trays: CateringTraySelection[];
+  trays_summary: string;
+  notes: string;
+  status: CateringQuoteStatus;
+  source?: "web" | "manual";
+  created_at: string;
+}
+
+export interface KitchenSettings {
+  id: string;
+  kitchen_origin_address: string;
+  driver_whatsapp_number: string;
+  updated_at: string;
+}
+
+export interface DeliveryStop {
+  id: string;
+  orderKind: "tiffin" | "catering";
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  address: string;
+  orderSummary: string;
+  notes: string;
+  status: string;
+  createdAt: string;
 }
 
 export interface CateringSelectionItem {
@@ -94,4 +143,6 @@ export interface StoreSnapshot {
   cateringItems: CateringItem[];
   mediaAssets: MediaAsset[];
   orders: TiffinOrderRecord[];
+  cateringQuotes: CateringQuoteRecord[];
+  kitchenSettings: KitchenSettings;
 }

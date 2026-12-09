@@ -5,6 +5,7 @@ import { ChefHat, UtensilsCrossed } from "lucide-react";
 import type { LivePortalData } from "@/lib/data-store";
 import type { TraySize } from "@/lib/types";
 import { CateringTab, type CateringQuantities } from "./CateringTab";
+import { ChefHeritageSection } from "./ChefHeritageSection";
 import { Footer } from "./Footer";
 import { HeroSection } from "./HeroSection";
 import { Navbar, type PortalTab } from "./Navbar";
@@ -165,6 +166,9 @@ export function CustomerPortal({
             onSetDrawerOpen={setIsCateringDrawerOpen}
           />
         )}
+
+        {/* Chef Portrait & Vijayawada-Hyderabad Heritage Showcase */}
+        <ChefHeritageSection />
       </main>
 
       <Footer />

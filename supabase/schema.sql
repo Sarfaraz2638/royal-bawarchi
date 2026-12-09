@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Royal Bawarchi - Supabase Postgres Schema, Storage Bucket & RLS Policies
--- Run this script once in the Supabase SQL Editor before running `npm run seed`.
+-- Run this script in the Supabase SQL Editor (safe & idempotent to re-run).
 -- =============================================================================
 
 -- 1. Media Assets Table (Media Library synced with Supabase Storage)
@@ -64,7 +64,7 @@ create table if not exists public.catering_items (
   updated_at timestamptz not null default now()
 );
 
--- 5. Tiffin Orders (Stripe Checkout Records)
+-- 5. Tiffin Orders (Stripe Checkout & Manual Admin Orders)
 create table if not exists public.tiffin_orders (
   id text primary key,
   stripe_session_id text not null unique,
@@ -79,14 +79,49 @@ create table if not exists public.tiffin_orders (
   non_veg_pro boolean not null default false,
   total_amount_cents integer not null,
   status text not null default 'pending' check (status in ('pending', 'paid', 'demo_paid')),
+  delivery_status text not null default 'active' check (delivery_status in ('active', 'paused', 'delivered', 'cancelled')),
+  source text not null default 'web' check (source in ('web', 'manual')),
   week_label text not null default '',
   created_at timestamptz not null default now()
 );
 
--- Indexes for fast menu queries
+alter table public.tiffin_orders
+  add column if not exists delivery_status text not null default 'active';
+alter table public.tiffin_orders
+  add column if not exists source text not null default 'web';
+
+-- 6. Catering WhatsApp Quote Requests (Captured before WhatsApp redirect)
+create table if not exists public.catering_quotes (
+  id text primary key,
+  customer_name text not null,
+  customer_phone text not null,
+  customer_email text not null default '',
+  delivery_address text not null default '',
+  fulfillment_type text not null default 'delivery' check (fulfillment_type in ('delivery', 'pickup')),
+  event_date text not null default '',
+  guest_count text not null default '',
+  trays jsonb not null default '[]'::jsonb,
+  trays_summary text not null default '',
+  notes text not null default '',
+  status text not null default 'quoted' check (status in ('quoted', 'confirmed', 'delivered', 'cancelled')),
+  source text not null default 'web' check (source in ('web', 'manual')),
+  created_at timestamptz not null default now()
+);
+
+-- 7. Kitchen Dispatch Settings (Google Maps Route Origin & Driver WhatsApp)
+create table if not exists public.kitchen_settings (
+  id text primary key default 'default',
+  kitchen_origin_address text not null default '',
+  driver_whatsapp_number text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+-- Indexes for fast queries
 create index if not exists idx_tiffin_items_day_order on public.tiffin_items (delivery_day, slot_order);
 create index if not exists idx_catering_items_available_order on public.catering_items (is_available, sort_order);
 create index if not exists idx_media_assets_created on public.media_assets (created_at desc);
+create index if not exists idx_tiffin_orders_created on public.tiffin_orders (created_at desc);
+create index if not exists idx_catering_quotes_created on public.catering_quotes (created_at desc);
 
 -- =============================================================================
 -- Row Level Security (RLS)
@@ -96,6 +131,8 @@ alter table public.tiffin_weeks enable row level security;
 alter table public.tiffin_items enable row level security;
 alter table public.catering_items enable row level security;
 alter table public.tiffin_orders enable row level security;
+alter table public.catering_quotes enable row level security;
+alter table public.kitchen_settings enable row level security;
 
 -- Public read access for storefront menus and media library images
 drop policy if exists "Public can read media_assets" on public.media_assets;
@@ -114,7 +151,12 @@ drop policy if exists "Public can read catering_items" on public.catering_items;
 create policy "Public can read catering_items"
   on public.catering_items for select using (true);
 
--- Authenticated Admin full write access
+-- Public can submit catering quote requests from storefront
+drop policy if exists "Public can submit catering_quotes" on public.catering_quotes;
+create policy "Public can submit catering_quotes"
+  on public.catering_quotes for insert with check (true);
+
+-- Authenticated Admin full write/read access
 drop policy if exists "Authenticated admin manages media_assets" on public.media_assets;
 create policy "Authenticated admin manages media_assets"
   on public.media_assets for all to authenticated using (true) with check (true);
@@ -131,9 +173,17 @@ drop policy if exists "Authenticated admin manages catering_items" on public.cat
 create policy "Authenticated admin manages catering_items"
   on public.catering_items for all to authenticated using (true) with check (true);
 
-drop policy if exists "Authenticated admin reads orders" on public.tiffin_orders;
-create policy "Authenticated admin reads orders"
-  on public.tiffin_orders for select to authenticated using (true);
+drop policy if exists "Authenticated admin manages tiffin_orders" on public.tiffin_orders;
+create policy "Authenticated admin manages tiffin_orders"
+  on public.tiffin_orders for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin manages catering_quotes" on public.catering_quotes;
+create policy "Authenticated admin manages catering_quotes"
+  on public.catering_quotes for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin manages kitchen_settings" on public.kitchen_settings;
+create policy "Authenticated admin manages kitchen_settings"
+  on public.kitchen_settings for all to authenticated using (true) with check (true);
 
 -- =============================================================================
 -- Storage Bucket Setup (`royal-bawarchi-media`)

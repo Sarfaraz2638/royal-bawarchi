@@ -72,6 +72,16 @@ async function discoverLocalAssets() {
       category: "flyer",
     },
     {
+      dir: path.join(root, "public", "images", "chef"),
+      storagePrefix: "chef",
+      category: "brand",
+    },
+    {
+      dir: path.join(root, "public", "images", "heritage"),
+      storagePrefix: "heritage",
+      category: "hero",
+    },
+    {
       dir: path.join(root, "public", "images", "seed"),
       storagePrefix: "seed",
       category: "tiffin",

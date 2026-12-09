@@ -1,5 +1,10 @@
 import { PLAN_LABELS, SIZE_LABELS } from "./pricing";
-import type { CateringItem, TiffinOrderRecord, TraySize } from "./types";
+import type {
+  CateringItem,
+  FulfillmentType,
+  TiffinOrderRecord,
+  TraySize,
+} from "./types";
 
 export const WHATSAPP_NUMBER =
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "14373653933";
@@ -18,28 +23,44 @@ export interface CateringCartEntry {
 
 export interface CateringEventMeta {
   customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  fulfillmentType?: FulfillmentType;
+  deliveryAddress?: string;
   eventDate?: string;
   guestCount?: string;
   notes?: string;
+}
+
+export function summarizeCateringTrays(entries: CateringCartEntry[]): string {
+  return entries
+    .filter((e) => e.quantity > 0)
+    .map((e) => {
+      const sizeLabel = TRAY_SIZE_DISPLAY[e.size];
+      const trayWord = e.quantity === 1 ? "Tray" : "Trays";
+      return `${e.quantity} ${sizeLabel} ${e.item.name} ${trayWord}`;
+    })
+    .join(", ");
 }
 
 export function buildCateringWhatsAppMessage(
   entries: CateringCartEntry[],
   meta?: CateringEventMeta
 ): string {
-  const parts = entries
-    .filter((e) => e.quantity > 0)
-    .map((e) => {
-      const sizeLabel = TRAY_SIZE_DISPLAY[e.size];
-      const trayWord = e.quantity === 1 ? "Tray" : "Trays";
-      return `${e.quantity} ${sizeLabel} ${e.item.name} ${trayWord}`;
-    });
-
-  let message = `Hi, I would like to place a catering order for: ${parts.join(", ")}.`;
+  const summary = summarizeCateringTrays(entries);
+  let message = `Hi, I would like to place a catering order for: ${summary}.`;
 
   const extras: string[] = [];
   if (meta?.customerName?.trim()) {
     extras.push(`Name: ${meta.customerName.trim()}`);
+  }
+  if (meta?.customerPhone?.trim()) {
+    extras.push(`Phone: ${meta.customerPhone.trim()}`);
+  }
+  if (meta?.fulfillmentType === "pickup") {
+    extras.push("Fulfillment: Kitchen Pickup");
+  } else if (meta?.deliveryAddress?.trim()) {
+    extras.push(`Delivery Address: ${meta.deliveryAddress.trim()}`);
   }
   if (meta?.eventDate?.trim()) {
     extras.push(`Event Date: ${meta.eventDate.trim()}`);

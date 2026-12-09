@@ -3,21 +3,27 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import {
+  CheckCircle2,
   ChefHat,
+  Loader2,
+  MapPin,
   MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
   Sparkles,
+  Store,
   ThumbsUp,
   Trash2,
+  Truck,
   Users,
   X,
 } from "lucide-react";
-import type { CateringItem, TraySize } from "@/lib/types";
+import type { CateringItem, FulfillmentType, TraySize } from "@/lib/types";
 import {
   buildCateringWhatsAppMessage,
   buildCateringWhatsAppUrl,
+  summarizeCateringTrays,
   type CateringCartEntry,
 } from "@/lib/whatsapp";
 
@@ -58,9 +64,18 @@ export function CateringTab({
 
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [fulfillmentType, setFulfillmentType] =
+    useState<FulfillmentType>("delivery");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [guestCount, setGuestCount] = useState("");
   const [notes, setNotes] = useState("");
+
+  const [isSavingQuote, setIsSavingQuote] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedQuoteUrl, setSavedQuoteUrl] = useState<string | null>(null);
 
   const filteredItems = useMemo(() => {
     if (selectedCategory === "All") return availableItems;
@@ -90,25 +105,105 @@ export function CateringTab({
     if (cartEntries.length === 0) return "";
     return buildCateringWhatsAppMessage(cartEntries, {
       customerName,
+      customerPhone,
+      customerEmail,
+      fulfillmentType,
+      deliveryAddress,
       eventDate,
       guestCount,
       notes,
     });
-  }, [cartEntries, customerName, eventDate, guestCount, notes]);
+  }, [
+    cartEntries,
+    customerName,
+    customerPhone,
+    customerEmail,
+    fulfillmentType,
+    deliveryAddress,
+    eventDate,
+    guestCount,
+    notes,
+  ]);
 
-  function handleSendWhatsAppQuote() {
+  async function handleSendWhatsAppQuote(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setSavedQuoteUrl(null);
+
     if (cartEntries.length === 0) return;
-    const url = buildCateringWhatsAppUrl(cartEntries, {
+
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setFormError(
+        "Please enter your name and WhatsApp / phone number so we can save your quote."
+      );
+      return;
+    }
+
+    if (fulfillmentType === "delivery" && !deliveryAddress.trim()) {
+      setFormError(
+        "Please enter your event / delivery address (or choose Kitchen Pickup)."
+      );
+      return;
+    }
+
+    const whatsappUrl = buildCateringWhatsAppUrl(cartEntries, {
       customerName,
+      customerPhone,
+      customerEmail,
+      fulfillmentType,
+      deliveryAddress,
       eventDate,
       guestCount,
       notes,
     });
-    window.open(url, "_blank", "noopener,noreferrer");
+
+    setIsSavingQuote(true);
+    try {
+      const res = await fetch("/api/catering/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerEmail: customerEmail.trim(),
+          fulfillmentType,
+          deliveryAddress:
+            fulfillmentType === "pickup"
+              ? "Kitchen Pickup"
+              : deliveryAddress.trim(),
+          eventDate: eventDate.trim(),
+          guestCount: guestCount.trim(),
+          notes: notes.trim(),
+          traysSummary: summarizeCateringTrays(cartEntries),
+          trays: cartEntries.map((entry) => ({
+            item_id: entry.item.id,
+            item_name: entry.item.name,
+            size: entry.size,
+            quantity: entry.quantity,
+          })),
+        }),
+      });
+
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Could not record your quote request.");
+      }
+
+      setSavedQuoteUrl(whatsappUrl);
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSavingQuote(false);
+    }
   }
 
   return (
-    <div className="space-y-8 pb-24">
+    <div className="space-y-8 pb-20">
       {/* Header & Quote-Based Positioning (Zero Prices Shown) */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
@@ -183,7 +278,7 @@ export function CateringTab({
                 className={`flex flex-col overflow-hidden rounded-2xl bg-white transition-all duration-200 ${
                   itemTotal > 0
                     ? "ring-2 ring-uber-500 shadow-md"
-                    : "ring-1 ring-black/6 shadow-sm hover:shadow-md"
+                    : "ring-1 ring-black/6 shadow-sm hover:-translate-y-0.5 hover:shadow-md"
                 }`}
               >
                 {/* Dish Image */}
@@ -313,21 +408,19 @@ export function CateringTab({
                   {totalTrays} {totalTrays === 1 ? "Tray" : "Trays"} Selected
                 </span>
                 <span className="block text-[11px] text-neutral-300">
-                  Tap to review trays &amp; add event notes
+                  Tap to enter delivery address &amp; get WhatsApp quote
                 </span>
               </div>
             </button>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onSetDrawerOpen(true)}
-                className="inline-flex items-center gap-2 rounded-full bg-uber-500 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-uber-600 sm:px-5 sm:text-sm"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>Place Order / Get Quote</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onSetDrawerOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-uber-500 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-uber-600 sm:px-5 sm:text-sm"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Place Order / Get Quote</span>
+            </button>
           </div>
         </div>
       )}
@@ -344,7 +437,10 @@ export function CateringTab({
             className="absolute inset-0"
             onClick={() => onSetDrawerOpen(false)}
           />
-          <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+          <form
+            onSubmit={handleSendWhatsAppQuote}
+            className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
+          >
             {/* Drawer Header */}
             <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
               <div className="flex items-center gap-2.5">
@@ -437,18 +533,80 @@ export function CateringTab({
                     ))}
                   </div>
 
-                  {/* Optional Event Details */}
+                  {/* Customer Contact & Delivery Details (Saved for Admin & Driver Routing) */}
                   <div className="space-y-3 border-t border-neutral-100 pt-4">
-                    <span className="block text-xs font-bold tracking-wider text-neutral-500 uppercase">
-                      Event Details (Optional)
+                    <span className="block text-xs font-bold tracking-wider text-navy-900 uppercase">
+                      Your Details &amp; Delivery Address
                     </span>
+
+                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-cream-100 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setFulfillmentType("delivery")}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                          fulfillmentType === "delivery"
+                            ? "bg-navy-900 text-white shadow-xs"
+                            : "text-neutral-600"
+                        }`}
+                      >
+                        <Truck className="h-3.5 w-3.5" />
+                        Delivery
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFulfillmentType("pickup")}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                          fulfillmentType === "pickup"
+                            ? "bg-navy-900 text-white shadow-xs"
+                            : "text-neutral-600"
+                        }`}
+                      >
+                        <Store className="h-3.5 w-3.5" />
+                        Kitchen Pickup
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        required
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Full Name *"
+                        className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
+                      />
+                      <input
+                        type="tel"
+                        required
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="WhatsApp / Phone *"
+                        className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
+                      />
+                    </div>
+
+                    {fulfillmentType === "delivery" && (
+                      <div className="relative">
+                        <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gold-600" />
+                        <input
+                          type="text"
+                          required
+                          value={deliveryAddress}
+                          onChange={(e) => setDeliveryAddress(e.target.value)}
+                          placeholder="Event / Delivery Address (Street, City, Postal Code) *"
+                          className="w-full rounded-xl border border-neutral-200 py-2.5 pr-3.5 pl-9 text-sm outline-none focus:border-navy-900"
+                        />
+                      </div>
+                    )}
+
                     <input
-                      type="text"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Your Name"
+                      type="email"
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      placeholder="Email (Optional)"
                       className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
                     />
+
                     <div className="grid grid-cols-2 gap-2.5">
                       <input
                         type="date"
@@ -461,14 +619,15 @@ export function CateringTab({
                         value={guestCount}
                         onChange={(e) => setGuestCount(e.target.value)}
                         placeholder="Guests (e.g. 60)"
-                        className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm outline-none focus:border-navy-900"
+                        className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
                       />
                     </div>
+
                     <textarea
                       rows={2}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Spice level, delivery city, or special requests..."
+                      placeholder="Spice level, drop-off time, or special requests..."
                       className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
                     />
                   </div>
@@ -483,6 +642,33 @@ export function CateringTab({
                       {whatsappPreview}
                     </p>
                   </div>
+
+                  {formError && (
+                    <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 ring-1 ring-red-200">
+                      {formError}
+                    </div>
+                  )}
+
+                  {savedQuoteUrl && (
+                    <div className="rounded-xl bg-uber-100 px-3.5 py-3 text-xs text-emerald-950 ring-1 ring-uber-500/30">
+                      <div className="flex items-center gap-1.5 font-bold text-uber-600">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Quote Request Saved!</span>
+                      </div>
+                      <p className="mt-1">
+                        If WhatsApp didn&apos;t open automatically,{" "}
+                        <a
+                          href={savedQuoteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold underline"
+                        >
+                          tap here to open WhatsApp chat
+                        </a>
+                        .
+                      </p>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -490,20 +676,28 @@ export function CateringTab({
             {/* Drawer Footer CTA */}
             <div className="border-t border-neutral-100 bg-cream-50 p-4">
               <button
-                type="button"
-                disabled={cartEntries.length === 0}
-                onClick={handleSendWhatsAppQuote}
+                type="submit"
+                disabled={cartEntries.length === 0 || isSavingQuote}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-uber-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-uber-500/25 transition hover:bg-uber-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <MessageCircle className="h-4 w-4" />
-                <span>Place Order / Get Quote on WhatsApp</span>
+                {isSavingQuote ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Saving Quote &amp; Opening WhatsApp…</span>
+                  </>
+                ) : (
+                  <>
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Place Order / Get Quote on WhatsApp</span>
+                  </>
+                )}
               </button>
               <p className="mt-2 text-center text-[11px] text-neutral-500">
-                Opens WhatsApp chat with Royal Bawarchi (+1 437-365-3933). No
-                card required.
+                Saves your request &amp; opens WhatsApp with Royal Bawarchi (+1
+                437-365-3933). No card required.
               </p>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

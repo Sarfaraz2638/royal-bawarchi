@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 import { getAdminSession } from "@/lib/auth";
-import { getLivePortalData } from "@/lib/data-store";
+import { getAdminOperationsData, getLivePortalData } from "@/lib/data-store";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,16 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  const data = await getLivePortalData();
-  return <AdminDashboard initialData={data} session={session} />;
+  const [data, operations] = await Promise.all([
+    getLivePortalData(),
+    getAdminOperationsData(),
+  ]);
+
+  return (
+    <AdminDashboard
+      initialData={data}
+      initialOperations={operations}
+      session={session}
+    />
+  );
 }

@@ -23,13 +23,14 @@ import {
   Pencil,
   Plus,
   Rocket,
+  Route,
   ThumbsUp,
   Trash2,
   UtensilsCrossed,
   X,
 } from "lucide-react";
 import type { AdminSession } from "@/lib/auth";
-import type { LivePortalData } from "@/lib/data-store";
+import type { AdminOperationsData, LivePortalData } from "@/lib/data-store";
 import type {
   CateringItem,
   DeliveryDay,
@@ -39,17 +40,23 @@ import type {
   TiffinWeek,
 } from "@/lib/types";
 import { MediaPickerModal } from "./MediaPickerModal";
+import { OrdersAndRoutesTab } from "./OrdersAndRoutesTab";
 
 interface AdminDashboardProps {
   initialData: LivePortalData;
+  initialOperations: AdminOperationsData;
   session: AdminSession;
 }
 
-type AdminTab = "tiffin" | "catering" | "media";
+type AdminTab = "orders" | "tiffin" | "catering" | "media";
 
-export function AdminDashboard({ initialData, session }: AdminDashboardProps) {
+export function AdminDashboard({
+  initialData,
+  initialOperations,
+  session,
+}: AdminDashboardProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<AdminTab>("tiffin");
+  const [activeTab, setActiveTab] = useState<AdminTab>("orders");
 
   // Live Editable State
   const [week, setWeek] = useState<TiffinWeek>(initialData.week);
@@ -494,7 +501,25 @@ export function AdminDashboard({ initialData, session }: AdminDashboardProps) {
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
         {/* Tabs + Context Publish Bar */}
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="inline-flex rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-black/6">
+          <div className="inline-flex flex-wrap rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-black/6">
+            <button
+              type="button"
+              onClick={() => setActiveTab("orders")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+                activeTab === "orders"
+                  ? "bg-navy-900 text-white shadow-sm"
+                  : "text-neutral-600 hover:bg-cream-100"
+              }`}
+            >
+              <Route className="h-4 w-4" />
+              <span>
+                Orders &amp; Driver Routes (
+                {initialOperations.tiffinOrders.length +
+                  initialOperations.cateringQuotes.length}
+                )
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setActiveTab("tiffin")}
@@ -579,6 +604,15 @@ export function AdminDashboard({ initialData, session }: AdminDashboardProps) {
             </button>
           )}
         </div>
+
+        {/* ===================== TAB 0: ORDERS & GOOGLE MAPS ROUTES ===================== */}
+        {activeTab === "orders" && (
+          <OrdersAndRoutesTab
+            initialOperations={initialOperations}
+            activeWeekLabel={week.week_label}
+            onNotify={showToast}
+          />
+        )}
 
         {/* ===================== TAB 1: TIFFIN MANAGER ===================== */}
         {activeTab === "tiffin" && (
