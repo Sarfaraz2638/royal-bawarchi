@@ -26,7 +26,7 @@ export function Footer() {
                 Nawabi Zaiqa • Tiffin Services &amp; Event Catering
               </p>
               <p className="mt-1 text-xs text-neutral-400">
-                100% Zabiha Halal • Fresh Tuesday &amp; Friday Tiffin Deliveries
+                100% Halal • Fresh Tuesday &amp; Friday Tiffin Deliveries
               </p>
             </div>
           </div>

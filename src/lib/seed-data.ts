@@ -9,7 +9,7 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
     tuesday_label: "Tuesday Delivery • Weekdays",
     friday_label: "Friday Delivery • Weekends",
     announcement:
-      "6 fresh Nawabi curries every week — 3 delivered Tuesday, 3 delivered Friday. 100% Zabiha Halal.",
+      "6 fresh Nawabi curries every week — 3 delivered Tuesday, 3 delivered Friday. 100% Halal.",
     is_published: true,
     updated_at: NOW,
   },

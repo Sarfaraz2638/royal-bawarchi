@@ -120,7 +120,7 @@ export function ChefHeritageSection() {
                   <div className="rounded-2xl border border-white/15 bg-navy-900/60 p-3.5">
                     <ShieldCheck className="h-4 w-4 text-uber-500" />
                     <p className="mt-2 text-xs font-bold text-white">
-                      100% Zabiha Halal
+                      100% Halal
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-neutral-300">
                       Chef-selected ingredients, pure desi ghee finishes &amp;

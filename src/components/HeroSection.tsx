@@ -47,7 +47,7 @@ export function HeroSection({
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-navy-900/80 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-gold-400 backdrop-blur-md">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>100% Zabiha Halal • Authentic Nawabi Kitchen</span>
+              <span>100% Halal • Authentic Nawabi Kitchen</span>
             </span>
           </div>
 
