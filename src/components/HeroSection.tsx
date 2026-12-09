@@ -4,7 +4,6 @@ import Image from "next/image";
 import {
   ArrowDownRight,
   CalendarDays,
-  MapPin,
   ShieldCheck,
   Sparkles,
   Star,
@@ -48,11 +47,7 @@ export function HeroSection({
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-navy-900/80 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-gold-400 backdrop-blur-md">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>100% Zabiha Halal • Nawabi Kitchen</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-navy-900/70 px-3 py-1.5 text-xs font-medium text-gold-100 backdrop-blur-md">
-              <MapPin className="h-3 w-3 text-gold-400" />
-              <span>Vijayawada &amp; Hyderabad Heritage</span>
+              <span>100% Zabiha Halal • Authentic Nawabi Kitchen</span>
             </span>
           </div>
 
@@ -65,10 +60,9 @@ export function HeroSection({
           </h1>
 
           <p className="mt-4 max-w-xl text-sm leading-relaxed text-neutral-200 sm:text-base">
-            From the spice-rich banks of Vijayawada to the royal kitchens of
-            Hyderabad&apos;s Charminar — enjoy 6 rotating curries delivered
-            Tuesday &amp; Friday, or build a custom tray feast for your next
-            celebration.
+            Enjoy 6 rotating chef-crafted curries delivered fresh every Tuesday
+            &amp; Friday, or build a custom tray feast of Dum Biryani, Haleem,
+            and royal banquet dishes for your next celebration.
           </p>
 
           {/* Uber Eats-style Merchant Metadata Strip */}
@@ -122,7 +116,7 @@ export function HeroSection({
             >
               <span className="relative h-8 w-8 overflow-hidden rounded-full ring-1 ring-gold-400/70">
                 <Image
-                  src="/images/chef/master-chef.jpg"
+                  src="/images/chef/master-chef-heritage.jpg"
                   alt="Meet the Royal Bawarchi Master Chef"
                   fill
                   sizes="32px"

@@ -35,6 +35,16 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       created_at: NOW,
     },
     {
+      id: "media-master-chef-heritage",
+      name: "Master Chef Portrait (Heritage Backdrop)",
+      url: "/images/chef/master-chef-heritage.jpg",
+      storage_path: "chef/master-chef-heritage.jpg",
+      mime_type: "image/jpeg",
+      size_bytes: 0,
+      category: "brand",
+      created_at: NOW,
+    },
+    {
       id: "media-master-chef",
       name: "Royal Bawarchi Master Chef Portrait",
       url: "/images/chef/master-chef.jpg",
