@@ -12,7 +12,7 @@ import {
   PauseCircle,
   Sparkles,
 } from "lucide-react";
-import { PLAN_LABELS, SIZE_LABELS } from "@/lib/pricing";
+import { DELIVERY_FEE_PRICING, PLAN_LABELS, SIZE_LABELS } from "@/lib/pricing";
 import type { TiffinOrderRecord } from "@/lib/types";
 import {
   buildTiffinPaymentWhatsAppMessage,
@@ -131,7 +131,8 @@ export function CheckoutSuccessClient({ order }: CheckoutSuccessClientProps) {
                     </p>
                     <p className="text-xs text-neutral-500 capitalize">
                       {order.duration} Subscription
-                      {order.non_veg_pro ? " + Non-Veg Pro" : ""}
+                      {order.non_veg_pro ? " + Non-Veg Pro" : ""} • Includes $
+                      {DELIVERY_FEE_PRICING[order.duration]} delivery
                     </p>
                   </div>
                 </div>

@@ -24,6 +24,11 @@ export const NON_VEG_PRO_PRICING: Record<TiffinDuration, number> = {
   monthly: 40,
 };
 
+export const DELIVERY_FEE_PRICING: Record<TiffinDuration, number> = {
+  weekly: 10,
+  monthly: 30,
+};
+
 export const PLAN_LABELS: Record<
   TiffinPlanType,
   { name: string; subtitle: string; includes: string[] }
@@ -67,6 +72,7 @@ export const SIZE_LABELS: Record<
 export interface CalculatedTiffinPrice {
   basePrice: number;
   upgradePrice: number;
+  deliveryFee: number;
   totalPrice: number;
   totalCents: number;
   monthlySavings: number;
@@ -82,15 +88,19 @@ export function calculateTiffinPrice(
   const upgradePrice = config.nonVegPro
     ? NON_VEG_PRO_PRICING[config.duration]
     : 0;
-  const totalPrice = basePrice + upgradePrice;
+  const deliveryFee = DELIVERY_FEE_PRICING[config.duration];
+  const totalPrice = basePrice + upgradePrice + deliveryFee;
 
-  // Compare monthly rate against 4 individual weeks
+  // Compare full monthly total (including delivery) against 4 individual weeks
   const fourWeekEquivalent =
-    TIFFIN_PRICING[config.planType][config.size].weekly * 4 +
-    (config.nonVegPro ? NON_VEG_PRO_PRICING.weekly * 4 : 0);
+    (TIFFIN_PRICING[config.planType][config.size].weekly +
+      (config.nonVegPro ? NON_VEG_PRO_PRICING.weekly : 0) +
+      DELIVERY_FEE_PRICING.weekly) *
+    4;
   const monthlyTotal =
     TIFFIN_PRICING[config.planType][config.size].monthly +
-    (config.nonVegPro ? NON_VEG_PRO_PRICING.monthly : 0);
+    (config.nonVegPro ? NON_VEG_PRO_PRICING.monthly : 0) +
+    DELIVERY_FEE_PRICING.monthly;
   const monthlySavings = Math.max(0, fourWeekEquivalent - monthlyTotal);
 
   const planName = PLAN_LABELS[config.planType].name;
@@ -101,6 +111,7 @@ export function calculateTiffinPrice(
   return {
     basePrice,
     upgradePrice,
+    deliveryFee,
     totalPrice,
     totalCents: totalPrice * 100,
     monthlySavings,

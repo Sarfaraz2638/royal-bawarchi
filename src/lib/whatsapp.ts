@@ -1,4 +1,4 @@
-import { PLAN_LABELS, SIZE_LABELS } from "./pricing";
+import { DELIVERY_FEE_PRICING, PLAN_LABELS, SIZE_LABELS } from "./pricing";
 import type {
   CateringItem,
   FulfillmentType,
@@ -100,11 +100,13 @@ export function buildTiffinPaymentWhatsAppMessage(
       ? "Sandbox Test Confirmed"
       : "Stripe Payment Confirmed";
 
+  const deliveryFee = DELIVERY_FEE_PRICING[order.duration];
   const lines = [
     `Hi Royal Bawarchi! I have completed my Tiffin Service payment (${statusTag}).`,
     "",
     `Plan: ${planName} — ${sizeName} (${durationName})`,
     `Non-Veg Pro Upgrade: ${order.non_veg_pro ? "Yes (All Non-Veg Upgrade)" : "Standard"}`,
+    `Delivery Charge: $${deliveryFee} (${durationName})`,
     `Total Paid: ${amountFormatted}`,
     `Starting Menu: ${order.week_label}`,
     `Delivery Schedule: 3 Curries Tuesday + 3 Curries Friday`,

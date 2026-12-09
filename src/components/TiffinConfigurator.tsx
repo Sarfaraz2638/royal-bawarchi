@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   calculateTiffinPrice,
+  DELIVERY_FEE_PRICING,
   NON_VEG_PRO_PRICING,
   PLAN_LABELS,
   SIZE_LABELS,
@@ -318,10 +319,15 @@ export function TiffinConfigurator({
                         ? "Flexible week-to-week • 6 curries (Tue & Fri)"
                         : "4 full weeks • 24 curries total • Best value"}
                     </p>
-                    <div className="mt-3 text-lg font-extrabold text-navy-900">
-                      ${priceForDur}
-                      <span className="text-xs font-medium text-neutral-500">
-                        {dur === "weekly" ? " / week" : " / month"}
+                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="text-lg font-extrabold text-navy-900">
+                        ${priceForDur}
+                        <span className="text-xs font-medium text-neutral-500">
+                          {dur === "weekly" ? " / week" : " / month"}
+                        </span>
+                      </div>
+                      <span className="rounded-full bg-cream-100 px-2.5 py-0.5 text-[11px] font-semibold text-navy-900">
+                        +${DELIVERY_FEE_PRICING[dur]} delivery
                       </span>
                     </div>
                   </button>
@@ -421,6 +427,15 @@ export function TiffinConfigurator({
                   <span className="font-bold">+${pricing.upgradePrice}</span>
                 </div>
               )}
+
+              <div className="flex items-center justify-between text-neutral-700">
+                <span>
+                  Delivery Charge ({duration === "weekly" ? "Weekly" : "Monthly"})
+                </span>
+                <span className="font-bold text-navy-900">
+                  +${pricing.deliveryFee}
+                </span>
+              </div>
 
               <div className="flex items-center justify-between text-xs text-neutral-500">
                 <span>Delivery Schedule</span>

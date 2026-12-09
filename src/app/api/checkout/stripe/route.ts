@@ -109,6 +109,21 @@ export async function POST(request: Request) {
         });
       }
 
+      lineItems.push({
+        quantity: 1,
+        price_data: {
+          currency: "cad",
+          unit_amount: calculated.deliveryFee * 100,
+          product_data: {
+            name: `Tiffin Delivery Charge (${body.duration === "weekly" ? "Weekly" : "Monthly"})`,
+            description:
+              body.duration === "weekly"
+                ? "Tuesday & Friday doorstep delivery ($10/week)."
+                : "4 weeks of Tuesday & Friday doorstep delivery ($30/month).",
+          },
+        },
+      });
+
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         payment_method_types: ["card"],
@@ -120,6 +135,7 @@ export async function POST(request: Request) {
           size: body.size,
           duration: body.duration,
           non_veg_pro: String(nonVegPro),
+          delivery_fee_cents: String(calculated.deliveryFee * 100),
           week_label: weekLabel,
           customer_name: customerName,
           customer_phone: customerPhone,
