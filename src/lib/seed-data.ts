@@ -1,15 +1,18 @@
 import type { StoreSnapshot } from "./types";
+import { getDynamicDeliveryWeek } from "./week-dates";
 
 const NOW = "2026-12-07T12:00:00.000Z";
+const DEFAULT_WEEK = getDynamicDeliveryWeek();
 
 export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
   week: {
     id: "active-week",
-    week_label: "Dec 8th – Dec 11th",
-    tuesday_label: "Tuesday Delivery • Weekdays",
-    friday_label: "Friday Delivery • Weekends",
+    week_label: DEFAULT_WEEK.week_label,
+    tuesday_label: DEFAULT_WEEK.tuesday_label,
+    friday_label: DEFAULT_WEEK.friday_label,
     announcement:
       "6 fresh Nawabi curries every week — 3 delivered Tuesday, 3 delivered Friday. 100% Halal.",
+    auto_week_dates: true,
     is_published: true,
     updated_at: NOW,
   },
@@ -467,11 +470,11 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       size: "large",
       duration: "monthly",
       non_veg_pro: true,
-      total_amount_cents: 39000,
+      total_amount_cents: 40000,
       status: "paid",
       delivery_status: "active",
       source: "web",
-      week_label: "Dec 8th – Dec 11th",
+      week_label: DEFAULT_WEEK.week_label,
       created_at: "2026-12-08T15:20:00.000Z",
     },
     {
@@ -486,11 +489,11 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       size: "large",
       duration: "weekly",
       non_veg_pro: false,
-      total_amount_cents: 8500,
+      total_amount_cents: 9000,
       status: "paid",
       delivery_status: "active",
       source: "web",
-      week_label: "Dec 8th – Dec 11th",
+      week_label: DEFAULT_WEEK.week_label,
       created_at: "2026-12-08T18:45:00.000Z",
     },
     {
@@ -505,11 +508,11 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       size: "medium",
       duration: "weekly",
       non_veg_pro: true,
-      total_amount_cents: 11000,
+      total_amount_cents: 11500,
       status: "paid",
       delivery_status: "active",
       source: "web",
-      week_label: "Dec 8th – Dec 11th",
+      week_label: DEFAULT_WEEK.week_label,
       created_at: "2026-12-09T11:10:00.000Z",
     },
   ],
@@ -557,4 +560,37 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
     driver_whatsapp_number: "",
     updated_at: NOW,
   },
+  preparationVideos: [
+    {
+      id: "vid-royal-curry-simmer",
+      title: "Slow-Simmered Nawabi Creamy Curry",
+      caption:
+        "Fresh cream & hand-chopped coriander swirled over a steaming degchi of rich chef-crafted chicken curry.",
+      video_url: "/videos/royal-curry-simmer.mp4",
+      is_active: true,
+      sort_order: 1,
+      created_at: NOW,
+    },
+    {
+      id: "vid-dum-biryani-layering",
+      title: "Steaming Hyderabadi Dum Biryani Layering",
+      caption:
+        "Fluffy long-grain basmati rice lifted fresh from the cauldron and layered piping hot over spiced biryani masala.",
+      video_url: "/videos/dum-biryani-layering.mp4",
+      is_active: true,
+      sort_order: 2,
+      created_at: NOW,
+    },
+    {
+      id: "vid-fresh-tiffin-prep",
+      title: "Weekly Fresh Tiffin Packing Lineup",
+      caption:
+        "Every Tuesday & Friday container packed steaming hot, sealed fresh, and inspected before dispatch.",
+      video_url: "/videos/fresh-tiffin-prep.mp4",
+      is_active: true,
+      sort_order: 3,
+      created_at: NOW,
+    },
+  ],
+  customerReviews: [],
 };

@@ -118,8 +118,8 @@ export async function POST(request: Request) {
             name: `Tiffin Delivery Charge (${body.duration === "weekly" ? "Weekly" : "Monthly"})`,
             description:
               body.duration === "weekly"
-                ? "Tuesday & Friday doorstep delivery ($10/week)."
-                : "4 weeks of Tuesday & Friday doorstep delivery ($30/month).",
+                ? "Tuesday & Friday doorstep delivery ($15/week)."
+                : "4 weeks of Tuesday & Friday doorstep delivery ($40/month).",
           },
         },
       });

@@ -15,7 +15,15 @@ export interface MediaAsset {
   storage_path: string;
   mime_type: string;
   size_bytes: number;
-  category: "tiffin" | "catering" | "hero" | "brand" | "flyer" | "general";
+  category:
+    | "tiffin"
+    | "catering"
+    | "hero"
+    | "brand"
+    | "flyer"
+    | "video"
+    | "review"
+    | "general";
   created_at: string;
 }
 
@@ -25,6 +33,7 @@ export interface TiffinWeek {
   tuesday_label: string;
   friday_label: string;
   announcement: string;
+  auto_week_dates?: boolean;
   is_published: boolean;
   updated_at: string;
 }
@@ -137,6 +146,30 @@ export interface CateringSelectionItem {
   quantities: Record<TraySize, number>;
 }
 
+export interface PreparationVideo {
+  id: string;
+  title: string;
+  caption: string;
+  video_url: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CustomerReview {
+  id: string;
+  customer_name: string;
+  caption: string;
+  image_url: string;
+  media_asset_id?: string | null;
+  rating: number;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface StoreSnapshot {
   week: TiffinWeek;
   tiffinItems: TiffinItem[];
@@ -145,4 +178,6 @@ export interface StoreSnapshot {
   orders: TiffinOrderRecord[];
   cateringQuotes: CateringQuoteRecord[];
   kitchenSettings: KitchenSettings;
+  preparationVideos: PreparationVideo[];
+  customerReviews: CustomerReview[];
 }

@@ -8,6 +8,7 @@ import { CateringTab, type CateringQuantities } from "./CateringTab";
 import { ChefHeritageSection } from "./ChefHeritageSection";
 import { Footer } from "./Footer";
 import { HeroSection } from "./HeroSection";
+import { KitchenShowcaseSection } from "./KitchenShowcaseSection";
 import { Navbar, type PortalTab } from "./Navbar";
 import { TiffinTab } from "./TiffinTab";
 
@@ -169,6 +170,12 @@ export function CustomerPortal({
 
         {/* Chef Portrait & Vijayawada-Hyderabad Heritage Showcase */}
         <ChefHeritageSection />
+
+        {/* Kitchen Preparation Videos & Customer Review Screenshots */}
+        <KitchenShowcaseSection
+          videos={data.preparationVideos}
+          reviews={data.customerReviews}
+        />
       </main>
 
       <Footer />

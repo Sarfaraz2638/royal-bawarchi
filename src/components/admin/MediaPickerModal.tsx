@@ -27,6 +27,7 @@ const CATEGORIES: { value: string; label: string }[] = [
   { value: "all", label: "All Media" },
   { value: "tiffin", label: "Tiffin Dishes" },
   { value: "catering", label: "Catering" },
+  { value: "review", label: "Reviews" },
   { value: "flyer", label: "Original Flyers" },
   { value: "general", label: "Uploads & General" },
   { value: "hero", label: "Hero" },
@@ -60,6 +61,7 @@ export function MediaPickerModal({
   const filteredAssets = useMemo(() => {
     const q = search.trim().toLowerCase();
     return assets.filter((asset) => {
+      if (asset.mime_type.startsWith("video/")) return false;
       if (categoryFilter !== "all" && asset.category !== categoryFilter) {
         return false;
       }
@@ -415,6 +417,7 @@ export function MediaPickerModal({
                   >
                     <option value="tiffin">Tiffin Dishes</option>
                     <option value="catering">Catering</option>
+                    <option value="review">Customer Review</option>
                     <option value="general">General</option>
                     <option value="hero">Hero</option>
                   </select>

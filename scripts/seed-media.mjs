@@ -82,6 +82,11 @@ async function discoverLocalAssets() {
       category: "hero",
     },
     {
+      dir: path.join(root, "public", "videos"),
+      storagePrefix: "videos",
+      category: "video",
+    },
+    {
       dir: path.join(root, "public", "images", "seed"),
       storagePrefix: "seed",
       category: "tiffin",
@@ -250,15 +255,16 @@ async function main() {
     uploadedByKey.get(filename)?.url || `/images/seed/${filename}`;
   const idFor = (filename) => uploadedByKey.get(filename)?.id || null;
 
-  // 4. Seed active weekly tiffin metadata
+  // 4. Seed active weekly tiffin metadata (auto_week_dates enabled so dates stay dynamic)
   const { error: weekErr } = await supabase.from("tiffin_weeks").upsert(
     {
       id: "active-week",
-      week_label: "Dec 8th – Dec 11th",
+      week_label: "Auto Weekly Schedule",
       tuesday_label: "Tuesday Delivery • Weekdays",
       friday_label: "Friday Delivery • Weekends",
       announcement:
         "6 fresh Nawabi curries every week — 3 delivered Tuesday, 3 delivered Friday. 100% Halal.",
+      auto_week_dates: true,
       is_published: true,
     },
     { onConflict: "id" }
@@ -477,8 +483,47 @@ async function main() {
     .upsert(cateringSeed, { onConflict: "id" });
   if (catErr) throw new Error(`catering_items seed failed: ${catErr.message}`);
 
+  // 7. Seed Kitchen Preparation Videos
+  const videoUrlFor = (filename) =>
+    uploadedByKey.get(filename)?.url || `/videos/${filename}`;
+  const videoSeed = [
+    {
+      id: "vid-royal-curry-simmer",
+      title: "Slow-Simmered Nawabi Creamy Curry",
+      caption:
+        "Fresh cream & hand-chopped coriander swirled over a steaming degchi of rich chef-crafted chicken curry.",
+      video_url: videoUrlFor("royal-curry-simmer.mp4"),
+      is_active: true,
+      sort_order: 1,
+    },
+    {
+      id: "vid-dum-biryani-layering",
+      title: "Steaming Hyderabadi Dum Biryani Layering",
+      caption:
+        "Fluffy long-grain basmati rice lifted fresh from the cauldron and layered piping hot over spiced biryani masala.",
+      video_url: videoUrlFor("dum-biryani-layering.mp4"),
+      is_active: true,
+      sort_order: 2,
+    },
+    {
+      id: "vid-fresh-tiffin-prep",
+      title: "Weekly Fresh Tiffin Packing Lineup",
+      caption:
+        "Every Tuesday & Friday container packed steaming hot, sealed fresh, and inspected before dispatch.",
+      video_url: videoUrlFor("fresh-tiffin-prep.mp4"),
+      is_active: true,
+      sort_order: 3,
+    },
+  ];
+  const { error: vidErr } = await supabase
+    .from("preparation_videos")
+    .upsert(videoSeed, { onConflict: "id" });
+  if (vidErr) {
+    console.warn("preparation_videos seed skipped:", vidErr.message);
+  }
+
   console.log(
-    `\nDone! Seeded ${tiffinSeed.length} tiffin dishes and ${cateringSeed.length} catering items with cloud storage URLs.\n`
+    `\nDone! Seeded ${tiffinSeed.length} tiffin dishes, ${cateringSeed.length} catering items, and ${videoSeed.length} preparation videos with cloud storage URLs.\n`
   );
 }
 

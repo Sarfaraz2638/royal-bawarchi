@@ -34,3 +34,6 @@ next-env.d.ts
 /public/uploads/*
 !/public/uploads/.gitkeep
 /data/local-store.json
+
+# Raw source videos (copied cleanly into /public/videos)
+/videos/

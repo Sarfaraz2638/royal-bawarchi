@@ -12,7 +12,7 @@ create table if not exists public.media_assets (
   mime_type text not null default 'image/png',
   size_bytes bigint not null default 0,
   category text not null default 'general'
-    check (category in ('tiffin', 'catering', 'hero', 'brand', 'flyer', 'general')),
+    check (category in ('tiffin', 'catering', 'hero', 'brand', 'flyer', 'video', 'review', 'general')),
   created_at timestamptz not null default now()
 );
 
@@ -23,9 +23,13 @@ create table if not exists public.tiffin_weeks (
   tuesday_label text not null default 'Tuesday Delivery • Weekdays',
   friday_label text not null default 'Friday Delivery • Weekends',
   announcement text not null default '',
+  auto_week_dates boolean not null default true,
   is_published boolean not null default true,
   updated_at timestamptz not null default now()
 );
+
+alter table public.tiffin_weeks
+  add column if not exists auto_week_dates boolean not null default true;
 
 -- 3. Tiffin Dishes & Weekly Assignments (3 Tuesday + 3 Friday + Catalog)
 create table if not exists public.tiffin_items (
@@ -116,12 +120,40 @@ create table if not exists public.kitchen_settings (
   updated_at timestamptz not null default now()
 );
 
+-- 8. Kitchen Preparation Videos (Admin-managed showcase reels)
+create table if not exists public.preparation_videos (
+  id text primary key,
+  title text not null,
+  caption text not null default '',
+  video_url text not null,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 9. Customer Review Screenshots (Admin-managed review gallery)
+create table if not exists public.customer_reviews (
+  id text primary key,
+  customer_name text not null default '',
+  caption text not null default '',
+  image_url text not null,
+  media_asset_id text references public.media_assets(id) on delete set null,
+  rating integer not null default 5 check (rating >= 1 and rating <= 5),
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Indexes for fast queries
 create index if not exists idx_tiffin_items_day_order on public.tiffin_items (delivery_day, slot_order);
 create index if not exists idx_catering_items_available_order on public.catering_items (is_available, sort_order);
 create index if not exists idx_media_assets_created on public.media_assets (created_at desc);
 create index if not exists idx_tiffin_orders_created on public.tiffin_orders (created_at desc);
 create index if not exists idx_catering_quotes_created on public.catering_quotes (created_at desc);
+create index if not exists idx_preparation_videos_order on public.preparation_videos (sort_order);
+create index if not exists idx_customer_reviews_order on public.customer_reviews (sort_order);
 
 -- =============================================================================
 -- Row Level Security (RLS)
@@ -133,8 +165,10 @@ alter table public.catering_items enable row level security;
 alter table public.tiffin_orders enable row level security;
 alter table public.catering_quotes enable row level security;
 alter table public.kitchen_settings enable row level security;
+alter table public.preparation_videos enable row level security;
+alter table public.customer_reviews enable row level security;
 
--- Public read access for storefront menus and media library images
+-- Public read access for storefront menus, videos, reviews & media
 drop policy if exists "Public can read media_assets" on public.media_assets;
 create policy "Public can read media_assets"
   on public.media_assets for select using (true);
@@ -150,6 +184,14 @@ create policy "Public can read tiffin_items"
 drop policy if exists "Public can read catering_items" on public.catering_items;
 create policy "Public can read catering_items"
   on public.catering_items for select using (true);
+
+drop policy if exists "Public can read preparation_videos" on public.preparation_videos;
+create policy "Public can read preparation_videos"
+  on public.preparation_videos for select using (true);
+
+drop policy if exists "Public can read customer_reviews" on public.customer_reviews;
+create policy "Public can read customer_reviews"
+  on public.customer_reviews for select using (true);
 
 -- Public can submit catering quote requests from storefront
 drop policy if exists "Public can submit catering_quotes" on public.catering_quotes;
@@ -185,6 +227,14 @@ drop policy if exists "Authenticated admin manages kitchen_settings" on public.k
 create policy "Authenticated admin manages kitchen_settings"
   on public.kitchen_settings for all to authenticated using (true) with check (true);
 
+drop policy if exists "Authenticated admin manages preparation_videos" on public.preparation_videos;
+create policy "Authenticated admin manages preparation_videos"
+  on public.preparation_videos for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated admin manages customer_reviews" on public.customer_reviews;
+create policy "Authenticated admin manages customer_reviews"
+  on public.customer_reviews for all to authenticated using (true) with check (true);
+
 -- =============================================================================
 -- Storage Bucket Setup (`royal-bawarchi-media`)
 -- =============================================================================
@@ -193,11 +243,13 @@ values (
   'royal-bawarchi-media',
   'royal-bawarchi-media',
   true,
-  15728640, -- 15 MB
-  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']
+  52428800, -- 50 MB (supports HD kitchen videos & photos)
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime']
 )
 on conflict (id) do update
-set public = true;
+set public = true,
+    file_size_limit = 52428800,
+    allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime'];
 
 drop policy if exists "Public read royal-bawarchi-media" on storage.objects;
 create policy "Public read royal-bawarchi-media"

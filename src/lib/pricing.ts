@@ -25,8 +25,8 @@ export const NON_VEG_PRO_PRICING: Record<TiffinDuration, number> = {
 };
 
 export const DELIVERY_FEE_PRICING: Record<TiffinDuration, number> = {
-  weekly: 10,
-  monthly: 30,
+  weekly: 15,
+  monthly: 40,
 };
 
 export const PLAN_LABELS: Record<

@@ -13,13 +13,16 @@ import {
 import type {
   CateringItem,
   CateringQuoteRecord,
+  CustomerReview,
   KitchenSettings,
   MediaAsset,
+  PreparationVideo,
   StoreSnapshot,
   TiffinItem,
   TiffinOrderRecord,
   TiffinWeek,
 } from "./types";
+import { getDynamicDeliveryWeek } from "./week-dates";
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const LOCAL_STORE_PATH = IS_VERCEL
@@ -49,6 +52,9 @@ async function readLocalStore(): Promise<StoreSnapshot> {
       orders: parsed.orders ?? fallback.orders,
       cateringQuotes: parsed.cateringQuotes ?? fallback.cateringQuotes,
       kitchenSettings: parsed.kitchenSettings ?? fallback.kitchenSettings,
+      preparationVideos:
+        parsed.preparationVideos ?? fallback.preparationVideos,
+      customerReviews: parsed.customerReviews ?? fallback.customerReviews,
     };
   } catch {
     const fresh = cloneInitialStore();
@@ -84,6 +90,8 @@ export interface LivePortalData {
   allTiffinItems: TiffinItem[];
   cateringItems: CateringItem[];
   mediaAssets: MediaAsset[];
+  preparationVideos: PreparationVideo[];
+  customerReviews: CustomerReview[];
   storageMode: "supabase" | "local";
 }
 
@@ -94,10 +102,30 @@ export interface AdminOperationsData {
   storageMode: "supabase" | "local";
 }
 
+function resolveWeekDates(week: TiffinWeek): TiffinWeek {
+  const autoMode = week.auto_week_dates !== false;
+  if (!autoMode) {
+    return { ...week, auto_week_dates: false };
+  }
+  const dynamic = getDynamicDeliveryWeek();
+  return {
+    ...week,
+    auto_week_dates: true,
+    week_label: dynamic.week_label,
+    tuesday_label: dynamic.tuesday_label,
+    friday_label: dynamic.friday_label,
+  };
+}
+
 function shapePortalData(
   snapshot: Pick<
     StoreSnapshot,
-    "week" | "tiffinItems" | "cateringItems" | "mediaAssets"
+    | "week"
+    | "tiffinItems"
+    | "cateringItems"
+    | "mediaAssets"
+    | "preparationVideos"
+    | "customerReviews"
   >,
   storageMode: "supabase" | "local"
 ): LivePortalData {
@@ -116,15 +144,23 @@ function shapePortalData(
   const cateringItems = [...snapshot.cateringItems].sort(
     (a, b) => a.sort_order - b.sort_order
   );
+  const preparationVideos = [...snapshot.preparationVideos].sort(
+    (a, b) => a.sort_order - b.sort_order
+  );
+  const customerReviews = [...snapshot.customerReviews].sort(
+    (a, b) => a.sort_order - b.sort_order
+  );
 
   return {
-    week: snapshot.week,
+    week: resolveWeekDates(snapshot.week),
     tuesdayItems,
     fridayItems,
     catalogItems,
     allTiffinItems: sortedTiffin,
     cateringItems,
     mediaAssets: snapshot.mediaAssets,
+    preparationVideos,
+    customerReviews,
     storageMode,
   };
 }
@@ -134,25 +170,34 @@ export async function getLivePortalData(): Promise<LivePortalData> {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       try {
-        const [weekRes, tiffinRes, cateringRes, mediaRes] = await Promise.all([
-          supabase
-            .from("tiffin_weeks")
-            .select("*")
-            .eq("id", "active-week")
-            .maybeSingle(),
-          supabase
-            .from("tiffin_items")
-            .select("*")
-            .order("slot_order", { ascending: true }),
-          supabase
-            .from("catering_items")
-            .select("*")
-            .order("sort_order", { ascending: true }),
-          supabase
-            .from("media_assets")
-            .select("*")
-            .order("created_at", { ascending: false }),
-        ]);
+        const [weekRes, tiffinRes, cateringRes, mediaRes, videosRes, reviewsRes] =
+          await Promise.all([
+            supabase
+              .from("tiffin_weeks")
+              .select("*")
+              .eq("id", "active-week")
+              .maybeSingle(),
+            supabase
+              .from("tiffin_items")
+              .select("*")
+              .order("slot_order", { ascending: true }),
+            supabase
+              .from("catering_items")
+              .select("*")
+              .order("sort_order", { ascending: true }),
+            supabase
+              .from("media_assets")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("preparation_videos")
+              .select("*")
+              .order("sort_order", { ascending: true }),
+            supabase
+              .from("customer_reviews")
+              .select("*")
+              .order("sort_order", { ascending: true }),
+          ]);
 
         if (
           !weekRes.error &&
@@ -171,6 +216,14 @@ export async function getLivePortalData(): Promise<LivePortalData> {
                 (cateringRes.data as CateringItem[]) ?? fallback.cateringItems,
               mediaAssets:
                 (mediaRes.data as MediaAsset[]) ?? fallback.mediaAssets,
+              preparationVideos:
+                !videosRes.error && videosRes.data?.length
+                  ? (videosRes.data as PreparationVideo[])
+                  : fallback.preparationVideos,
+              customerReviews:
+                !reviewsRes.error && reviewsRes.data
+                  ? (reviewsRes.data as CustomerReview[])
+                  : fallback.customerReviews,
             },
             "supabase"
           );
@@ -252,13 +305,21 @@ export async function publishTiffinMenu(payload: {
   if (isSupabaseConfigured()) {
     const supabase = await getWriteSupabaseClient();
     if (supabase) {
+      const dynamic = getDynamicDeliveryWeek();
+      const autoMode = payload.week.auto_week_dates !== false;
       const weekRecord: TiffinWeek = {
         id: "active-week",
-        week_label: payload.week.week_label || "This Week's Menu",
-        tuesday_label:
-          payload.week.tuesday_label || "Tuesday Delivery • Weekdays",
-        friday_label: payload.week.friday_label || "Friday Delivery • Weekends",
+        week_label: autoMode
+          ? dynamic.week_label
+          : payload.week.week_label || dynamic.week_label,
+        tuesday_label: autoMode
+          ? dynamic.tuesday_label
+          : payload.week.tuesday_label || dynamic.tuesday_label,
+        friday_label: autoMode
+          ? dynamic.friday_label
+          : payload.week.friday_label || dynamic.friday_label,
         announcement: payload.week.announcement || "",
+        auto_week_dates: autoMode,
         is_published: true,
         updated_at: now,
       };
@@ -388,6 +449,111 @@ export async function publishCateringMenu(
   return shapePortalData(local, "local");
 }
 
+export async function publishShowcase(payload: {
+  videos?: PreparationVideo[];
+  reviews?: CustomerReview[];
+}): Promise<LivePortalData> {
+  const now = new Date().toISOString();
+
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      if (payload.videos) {
+        const cleanedVideos = payload.videos.map((v, idx) => ({
+          id: v.id || `vid-${crypto.randomUUID().slice(0, 8)}`,
+          title: v.title.trim() || "Kitchen Preparation",
+          caption: v.caption.trim(),
+          video_url: v.video_url.trim(),
+          is_active: Boolean(v.is_active),
+          sort_order: idx + 1,
+          created_at: v.created_at || now,
+          updated_at: now,
+        }));
+
+        const { data: existing } = await supabase
+          .from("preparation_videos")
+          .select("id");
+        const keep = new Set(cleanedVideos.map((v) => v.id));
+        const toDelete = (existing ?? [])
+          .map((r: { id: string }) => r.id)
+          .filter((id: string) => !keep.has(id));
+        if (toDelete.length > 0) {
+          await supabase.from("preparation_videos").delete().in("id", toDelete);
+        }
+        if (cleanedVideos.length > 0) {
+          const { error } = await supabase
+            .from("preparation_videos")
+            .upsert(cleanedVideos, { onConflict: "id" });
+          if (error) throw new Error(error.message);
+        }
+      }
+
+      if (payload.reviews) {
+        const cleanedReviews = payload.reviews.map((r, idx) => ({
+          id: r.id || `rev-${crypto.randomUUID().slice(0, 8)}`,
+          customer_name: r.customer_name.trim(),
+          caption: r.caption.trim(),
+          image_url: r.image_url.trim(),
+          media_asset_id: r.media_asset_id ?? null,
+          rating: Math.min(5, Math.max(1, Number(r.rating) || 5)),
+          is_active: Boolean(r.is_active),
+          sort_order: idx + 1,
+          created_at: r.created_at || now,
+          updated_at: now,
+        }));
+
+        const { data: existing } = await supabase
+          .from("customer_reviews")
+          .select("id");
+        const keep = new Set(cleanedReviews.map((r) => r.id));
+        const toDelete = (existing ?? [])
+          .map((row: { id: string }) => row.id)
+          .filter((id: string) => !keep.has(id));
+        if (toDelete.length > 0) {
+          await supabase.from("customer_reviews").delete().in("id", toDelete);
+        }
+        if (cleanedReviews.length > 0) {
+          const { error } = await supabase
+            .from("customer_reviews")
+            .upsert(cleanedReviews, { onConflict: "id" });
+          if (error) throw new Error(error.message);
+        }
+      }
+
+      return await getLivePortalData();
+    }
+  }
+
+  const local = await readLocalStore();
+  if (payload.videos) {
+    local.preparationVideos = payload.videos.map((v, idx) => ({
+      ...v,
+      id: v.id || `vid-${crypto.randomUUID().slice(0, 8)}`,
+      title: v.title.trim() || "Kitchen Preparation",
+      caption: v.caption.trim(),
+      video_url: v.video_url.trim(),
+      sort_order: idx + 1,
+      created_at: v.created_at || now,
+      updated_at: now,
+    }));
+  }
+  if (payload.reviews) {
+    local.customerReviews = payload.reviews.map((r, idx) => ({
+      ...r,
+      id: r.id || `rev-${crypto.randomUUID().slice(0, 8)}`,
+      customer_name: r.customer_name.trim(),
+      caption: r.caption.trim(),
+      image_url: r.image_url.trim(),
+      rating: Math.min(5, Math.max(1, Number(r.rating) || 5)),
+      sort_order: idx + 1,
+      created_at: r.created_at || now,
+      updated_at: now,
+    }));
+  }
+  await writeLocalStore(local);
+  return shapePortalData(local, "local");
+}
+
 export async function listMediaAssets(): Promise<MediaAsset[]> {
   const data = await getLivePortalData();
   return data.mediaAssets;
@@ -400,6 +566,12 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/gif",
 ]);
 
+const ALLOWED_VIDEO_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+]);
+
 function sanitizeFilename(name: string): string {
   return name
     .toLowerCase()
@@ -410,7 +582,11 @@ function sanitizeFilename(name: string): string {
 
 function inferExtension(mimeType: string, originalName: string): string {
   const fromName = path.extname(originalName).toLowerCase();
-  if ([".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(fromName)) {
+  if (
+    [".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".webm", ".mov"].includes(
+      fromName
+    )
+  ) {
     return fromName;
   }
   switch (mimeType) {
@@ -420,6 +596,12 @@ function inferExtension(mimeType: string, originalName: string): string {
       return ".webp";
     case "image/gif":
       return ".gif";
+    case "video/mp4":
+      return ".mp4";
+    case "video/webm":
+      return ".webm";
+    case "video/quicktime":
+      return ".mov";
     default:
       return ".jpg";
   }
@@ -432,13 +614,20 @@ export async function uploadMediaAsset(params: {
   label?: string;
   category?: MediaAsset["category"];
 }): Promise<MediaAsset> {
-  if (!ALLOWED_IMAGE_TYPES.has(params.mimeType)) {
+  const isImage = ALLOWED_IMAGE_TYPES.has(params.mimeType);
+  const isVideo = ALLOWED_VIDEO_TYPES.has(params.mimeType);
+  if (!isImage && !isVideo) {
     throw new Error(
-      "Unsupported file type. Please upload a JPG, PNG, WebP, or GIF image."
+      "Unsupported file type. Upload a JPG, PNG, WebP, GIF image or MP4/WebM/MOV video."
     );
   }
-  if (params.buffer.byteLength > 10 * 1024 * 1024) {
-    throw new Error("File is too large. Maximum size is 10 MB.");
+  const maxBytes = isVideo ? 25 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (params.buffer.byteLength > maxBytes) {
+    throw new Error(
+      isVideo
+        ? "Video file is too large. Maximum size is 25 MB."
+        : "Image file is too large. Maximum size is 10 MB."
+    );
   }
 
   const ext = inferExtension(params.mimeType, params.originalName);

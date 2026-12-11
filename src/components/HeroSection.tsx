@@ -33,41 +33,42 @@ export function HeroSection({
           sizes="100vw"
           className="object-cover object-center opacity-80 scale-[1.01]"
         />
-        {/* Balanced Dark Navy Scrim for Razor-Sharp Legibility on Right-Side Copy */}
-        <div className="absolute inset-0 bg-gradient-to-r from-navy-950/75 via-navy-950/80 to-navy-950/85" />
+        {/* Balanced Dark Navy Scrim for Crisp Legibility on Both Mobile & Desktop */}
+        <div className="absolute inset-0 bg-gradient-to-r from-navy-950/75 via-navy-950/82 to-navy-950/88" />
         <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-transparent to-navy-950/40" />
       </div>
 
       {/* Subtle Burnished Gold Top Edge Accent */}
       <div className="relative h-[2px] w-full bg-gradient-to-r from-gold-500/60 via-gold-400/20 to-transparent" />
 
-      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12 lg:gap-12">
-          {/* Left: Framed Master Chef Portrait Card */}
-          <div className="flex justify-center md:col-span-5 md:justify-start lg:col-span-4">
-            <div className="relative w-full max-w-[300px] sm:max-w-[320px] lg:max-w-[340px]">
+      <div className="relative mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
+        {/* Always Side-by-Side (Phone & Desktop): Chef Stays Statically on the Left, Text Always on the Right */}
+        <div className="flex flex-row items-center gap-3 sm:gap-6 md:gap-8 lg:gap-12">
+          {/* Left: Framed Master Chef Portrait Card (Statically Left on Mobile & Desktop) */}
+          <div className="w-[118px] shrink-0 sm:w-[200px] md:w-[265px] lg:w-[330px]">
+            <div className="relative w-full">
               {/* Soft Warm Gold Glow */}
-              <div className="absolute -inset-2 rounded-[2rem] bg-gradient-to-tr from-gold-500/35 via-amber-300/15 to-transparent blur-xl" />
+              <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-tr from-gold-500/35 via-amber-300/15 to-transparent blur-lg sm:-inset-2 sm:rounded-[2rem]" />
 
               {/* Double-Border Royal Gold Frame */}
-              <div className="relative overflow-hidden rounded-[1.75rem] border border-gold-400/65 bg-navy-950/45 p-2 shadow-2xl backdrop-blur-xs">
-                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[1.35rem] bg-navy-900">
+              <div className="relative overflow-hidden rounded-2xl border border-gold-400/65 bg-navy-950/45 p-1 shadow-2xl backdrop-blur-xs sm:rounded-[1.75rem] sm:p-2">
+                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-navy-900 sm:rounded-[1.35rem]">
                   <Image
                     src="/images/chef/master-chef-heritage.jpg"
                     alt="Master Chef & Founder of Royal Bawarchi"
                     fill
                     priority
-                    sizes="(max-width: 768px) 320px, 340px"
+                    sizes="(max-width: 640px) 120px, (max-width: 1024px) 265px, 340px"
                     className="object-cover object-top"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-navy-950/90 via-navy-950/35 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-navy-950/95 via-navy-950/40 to-transparent sm:h-28" />
 
                   {/* Chef Title Badge */}
-                  <div className="absolute inset-x-3 bottom-3 rounded-xl border border-gold-400/40 bg-navy-950/85 px-4 py-2.5 backdrop-blur-md">
-                    <p className="font-serif text-base font-bold text-white">
+                  <div className="absolute inset-x-1.5 bottom-1.5 rounded-lg border border-gold-400/40 bg-navy-950/85 px-1.5 py-1 backdrop-blur-md sm:inset-x-3 sm:bottom-3 sm:rounded-xl sm:px-3.5 sm:py-2.5">
+                    <p className="font-serif text-[9px] font-bold leading-tight text-white sm:text-sm md:text-base">
                       Master Chef &amp; Founder
                     </p>
-                    <p className="mt-0.5 text-[11px] font-semibold tracking-wide text-gold-400">
+                    <p className="mt-0.5 text-[7.5px] font-semibold tracking-wide text-gold-400 sm:text-[10px] md:text-[11px]">
                       Royal Bawarchi • Nawabi Zaiqa
                     </p>
                   </div>
@@ -76,17 +77,17 @@ export function HeroSection({
             </div>
           </div>
 
-          {/* Right: Hero Title, Copy, Metadata Strip & CTAs Starting Right Next to the Picture */}
-          <div className="md:col-span-7 lg:col-span-8">
+          {/* Right: Hero Title, Copy, Dynamic Week & CTAs Starting Directly Beside the Chef Picture */}
+          <div className="min-w-0 flex-1">
             {/* Heritage Pill */}
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-navy-900/80 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-gold-400 backdrop-blur-md">
-                <Sparkles className="h-3.5 w-3.5" />
+            <div className="mb-2 flex flex-wrap items-center gap-1.5 sm:mb-4 sm:gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/40 bg-navy-900/80 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-gold-400 backdrop-blur-md sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                <Sparkles className="h-2.5 w-2.5 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span>100% Halal • Authentic Nawabi Kitchen</span>
               </span>
             </div>
 
-            <h1 className="font-serif text-3xl font-bold tracking-tight text-white sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
+            <h1 className="font-serif text-[19px] font-bold leading-[1.14] tracking-tight text-white sm:text-3xl md:text-4xl lg:text-[3.35rem] lg:leading-[1.08]">
               Royal Hyderabadi{" "}
               <span className="bg-gradient-to-r from-gold-400 to-amber-200 bg-clip-text text-transparent">
                 Tiffins &amp; Catering
@@ -94,31 +95,31 @@ export function HeroSection({
               , Crafted Fresh.
             </h1>
 
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-neutral-200 sm:text-base">
+            <p className="mt-2 max-w-xl text-[11px] leading-snug text-neutral-200 sm:mt-4 sm:text-sm sm:leading-relaxed md:text-base">
               Enjoy 6 rotating chef-crafted curries delivered fresh every
               Tuesday &amp; Friday, or build a custom tray feast of Dum Biryani,
               Haleem, and royal banquet dishes for your next celebration.
             </p>
 
             {/* Uber Eats-style Merchant Metadata Strip */}
-            <div className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-medium text-neutral-100 sm:text-sm">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 backdrop-blur-sm">
-                <Star className="h-3.5 w-3.5 fill-gold-400 text-gold-400" />
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-neutral-100 sm:mt-5 sm:gap-2.5 sm:text-xs md:text-sm">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 backdrop-blur-sm sm:gap-1.5 sm:px-3 sm:py-1.5">
+                <Star className="h-2.5 w-2.5 fill-gold-400 text-gold-400 sm:h-3.5 sm:w-3.5" />
                 <strong className="font-bold text-white">4.9</strong>
-                <span className="text-neutral-300">(400+ families)</span>
+                <span className="text-neutral-300">(400+)</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 backdrop-blur-sm">
-                <CalendarDays className="h-3.5 w-3.5 text-uber-500" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 backdrop-blur-sm sm:gap-1.5 sm:px-3 sm:py-1.5">
+                <CalendarDays className="h-2.5 w-2.5 text-uber-500 sm:h-3.5 sm:w-3.5" />
                 <span>Week of {weekLabel}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 backdrop-blur-sm">
+              <span className="hidden items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 backdrop-blur-sm sm:inline-flex">
                 <ShieldCheck className="h-3.5 w-3.5 text-gold-400" />
                 <span>Tue &amp; Fri Fresh Drops</span>
               </span>
             </div>
 
-            {/* Primary CTAs + Meet Our Chef Chip */}
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            {/* Primary CTAs */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:mt-6 sm:gap-3">
               <a
                 href={
                   activeTab === "tiffin"
@@ -126,10 +127,10 @@ export function HeroSection({
                     : "#portal-content"
                 }
                 onClick={() => onSelectTab("tiffin")}
-                className="inline-flex items-center gap-2 rounded-full bg-uber-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-uber-500/25 transition hover:bg-uber-600"
+                className="inline-flex items-center gap-1 rounded-full bg-uber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg shadow-uber-500/25 transition hover:bg-uber-600 sm:gap-2 sm:px-6 sm:py-3 sm:text-sm"
               >
-                <span>Configure Tiffin Plan</span>
-                <ArrowDownRight className="h-4 w-4" />
+                <span>Configure Tiffin</span>
+                <ArrowDownRight className="h-3 w-3 sm:h-4 sm:w-4" />
               </a>
 
               <button
@@ -140,25 +141,16 @@ export function HeroSection({
                     .getElementById("portal-tabs")
                     ?.scrollIntoView({ behavior: "smooth" });
                 }}
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-white/20 sm:gap-2 sm:px-6 sm:py-3 sm:text-sm"
               >
-                <span>Build Catering Trays</span>
+                <span>Catering Trays</span>
               </button>
 
               <a
-                href="#meet-the-chef"
-                className="inline-flex items-center gap-2.5 rounded-full border border-gold-400/40 bg-navy-900/75 py-1.5 pr-4 pl-1.5 text-xs font-semibold text-gold-100 backdrop-blur-md transition hover:border-gold-400 hover:bg-navy-900"
+                href="#kitchen-preparation"
+                className="hidden items-center gap-2 rounded-full border border-gold-400/40 bg-navy-900/75 px-4 py-2.5 text-xs font-semibold text-gold-100 backdrop-blur-md transition hover:border-gold-400 hover:bg-navy-900 md:inline-flex"
               >
-                <span className="relative h-8 w-8 overflow-hidden rounded-full ring-1 ring-gold-400/70">
-                  <Image
-                    src="/images/chef/master-chef-heritage.jpg"
-                    alt="Meet the Royal Bawarchi Master Chef"
-                    fill
-                    sizes="32px"
-                    className="object-cover object-top"
-                  />
-                </span>
-                <span>Meet Our Chef ↓</span>
+                <span>Preparation Videos ↓</span>
               </a>
             </div>
           </div>

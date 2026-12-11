@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
     if (!(file instanceof File)) {
       return NextResponse.json(
-        { error: "Please attach an image file." },
+        { error: "Please attach an image or video file." },
         { status: 400 }
       );
     }
@@ -32,6 +32,8 @@ export async function POST(request: Request) {
       "hero",
       "brand",
       "flyer",
+      "video",
+      "review",
       "general",
     ]);
     const parsedCategory =

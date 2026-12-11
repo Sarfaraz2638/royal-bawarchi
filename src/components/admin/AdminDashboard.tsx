@@ -10,6 +10,7 @@ import {
   Calendar,
   CheckCircle2,
   ChefHat,
+  Clapperboard,
   Clock,
   Cloud,
   Database,
@@ -33,14 +34,17 @@ import type { AdminSession } from "@/lib/auth";
 import type { AdminOperationsData, LivePortalData } from "@/lib/data-store";
 import type {
   CateringItem,
+  CustomerReview,
   DeliveryDay,
   DietaryCategory,
   MediaAsset,
+  PreparationVideo,
   TiffinItem,
   TiffinWeek,
 } from "@/lib/types";
 import { MediaPickerModal } from "./MediaPickerModal";
 import { OrdersAndRoutesTab } from "./OrdersAndRoutesTab";
+import { ShowcaseManagerTab } from "./ShowcaseManagerTab";
 
 interface AdminDashboardProps {
   initialData: LivePortalData;
@@ -48,7 +52,7 @@ interface AdminDashboardProps {
   session: AdminSession;
 }
 
-type AdminTab = "orders" | "tiffin" | "catering" | "media";
+type AdminTab = "orders" | "tiffin" | "catering" | "showcase" | "media";
 
 export function AdminDashboard({
   initialData,
@@ -69,10 +73,17 @@ export function AdminDashboard({
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>(
     initialData.mediaAssets
   );
+  const [prepVideos, setPrepVideos] = useState<PreparationVideo[]>(
+    initialData.preparationVideos
+  );
+  const [customerReviews, setCustomerReviews] = useState<CustomerReview[]>(
+    initialData.customerReviews
+  );
 
   // Dirty flags & publishing state
   const [tiffinDirty, setTiffinDirty] = useState(false);
   const [cateringDirty, setCateringDirty] = useState(false);
+  const [showcaseDirty, setShowcaseDirty] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -90,10 +101,17 @@ export function AdminDashboard({
 
   // Media Picker Modal State
   const [mediaPickerTarget, setMediaPickerTarget] = useState<{
-    kind: "tiffin-editor" | "catering-editor" | "tiffin-direct" | "catering-direct" | "standalone";
+    kind:
+      | "tiffin-editor"
+      | "catering-editor"
+      | "tiffin-direct"
+      | "catering-direct"
+      | "review-pick"
+      | "standalone";
     itemId?: string;
     currentUrl?: string;
     defaultCategory?: MediaAsset["category"];
+    onCustomSelect?: (asset: MediaAsset) => void;
   } | null>(null);
 
   const tuesdayItems = useMemo(
@@ -373,9 +391,57 @@ export function AdminDashboard({
     }
   }
 
+  async function handlePublishShowcase() {
+    setIsPublishing(true);
+    try {
+      const res = await fetch("/api/admin/showcase", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          videos: prepVideos,
+          reviews: customerReviews,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        data?: LivePortalData;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Publish failed.");
+      }
+      if (data.data) {
+        setPrepVideos(data.data.preparationVideos);
+        setCustomerReviews(data.data.customerReviews);
+      }
+      setShowcaseDirty(false);
+      showToast(
+        "success",
+        "Preparation Videos & Customer Reviews published live!"
+      );
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error
+          ? err.message
+          : "Could not publish videos & reviews."
+      );
+    } finally {
+      setIsPublishing(false);
+    }
+  }
+
   // --- Media Picker Resolution ---
   function handleMediaSelected(asset: MediaAsset) {
     if (!mediaPickerTarget) return;
+
+    if (
+      mediaPickerTarget.kind === "review-pick" &&
+      mediaPickerTarget.onCustomSelect
+    ) {
+      mediaPickerTarget.onCustomSelect(asset);
+      return;
+    }
 
     if (mediaPickerTarget.kind === "tiffin-editor" && editingTiffin) {
       setEditingTiffin({
@@ -554,6 +620,24 @@ export function AdminDashboard({
 
             <button
               type="button"
+              onClick={() => setActiveTab("showcase")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+                activeTab === "showcase"
+                  ? "bg-navy-900 text-white shadow-sm"
+                  : "text-neutral-600 hover:bg-cream-100"
+              }`}
+            >
+              <Clapperboard className="h-4 w-4" />
+              <span>
+                Videos &amp; Reviews ({prepVideos.length + customerReviews.length})
+              </span>
+              {showcaseDirty && (
+                <span className="h-2 w-2 rounded-full bg-gold-400" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("media")}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
                 activeTab === "media"
@@ -619,9 +703,41 @@ export function AdminDashboard({
           <div className="space-y-8">
             {/* Active Week Settings */}
             <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/6 sm:p-6">
-              <h2 className="font-serif text-lg font-bold text-navy-900">
-                Weekly Banner &amp; Schedule Labels
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-lg font-bold text-navy-900">
+                    Weekly Banner &amp; Schedule Labels
+                  </h2>
+                  <p className="text-xs text-neutral-500">
+                    Keep dynamic auto-dates ON so the storefront automatically
+                    updates to the current Tuesday–Friday delivery week every
+                    week.
+                  </p>
+                </div>
+
+                <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-cream-100 px-4 py-2 text-xs font-bold text-navy-900 ring-1 ring-black/6">
+                  <input
+                    type="checkbox"
+                    checked={week.auto_week_dates !== false}
+                    onChange={(e) => {
+                      setWeek({ ...week, auto_week_dates: e.target.checked });
+                      setTiffinDirty(true);
+                    }}
+                    className="h-4 w-4 accent-uber-600"
+                  />
+                  <span>Auto-Update Week Dates Every Week</span>
+                </label>
+              </div>
+
+              {week.auto_week_dates !== false && (
+                <div className="mt-4 rounded-2xl bg-uber-100/70 px-4 py-2.5 text-xs font-semibold text-emerald-950 ring-1 ring-uber-500/25">
+                  Dynamic Auto-Dates Active — Storefront automatically shows{" "}
+                  <strong>{week.week_label}</strong> ({week.tuesday_label} /{" "}
+                  {week.friday_label}) and rolls forward automatically every
+                  weekend. Uncheck above to set a custom holiday label.
+                </div>
+              )}
+
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-neutral-700">
@@ -629,13 +745,14 @@ export function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    disabled={week.auto_week_dates !== false}
                     value={week.week_label}
                     onChange={(e) => {
                       setWeek({ ...week, week_label: e.target.value });
                       setTiffinDirty(true);
                     }}
-                    placeholder="e.g. Dec 8th – Dec 11th"
-                    className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
+                    placeholder="e.g. Auto-calculated week"
+                    className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900 disabled:bg-cream-100 disabled:text-neutral-500"
                   />
                 </div>
                 <div>
@@ -644,12 +761,13 @@ export function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    disabled={week.auto_week_dates !== false}
                     value={week.tuesday_label}
                     onChange={(e) => {
                       setWeek({ ...week, tuesday_label: e.target.value });
                       setTiffinDirty(true);
                     }}
-                    className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
+                    className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900 disabled:bg-cream-100 disabled:text-neutral-500"
                   />
                 </div>
                 <div>
@@ -658,12 +776,13 @@ export function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    disabled={week.auto_week_dates !== false}
                     value={week.friday_label}
                     onChange={(e) => {
                       setWeek({ ...week, friday_label: e.target.value });
                       setTiffinDirty(true);
                     }}
-                    className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900"
+                    className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-900 disabled:bg-cream-100 disabled:text-neutral-500"
                   />
                 </div>
               </div>
@@ -1090,7 +1209,35 @@ export function AdminDashboard({
           </section>
         )}
 
-        {/* ===================== TAB 3: MEDIA LIBRARY ===================== */}
+        {/* ===================== TAB 3: PREPARATION VIDEOS & REVIEWS ===================== */}
+        {activeTab === "showcase" && (
+          <ShowcaseManagerTab
+            videos={prepVideos}
+            reviews={customerReviews}
+            onChangeVideos={(next) => {
+              setPrepVideos(next);
+              setShowcaseDirty(true);
+            }}
+            onChangeReviews={(next) => {
+              setCustomerReviews(next);
+              setShowcaseDirty(true);
+            }}
+            onAssetUploaded={handleAssetUploaded}
+            onOpenReviewImagePicker={(onPicked) =>
+              setMediaPickerTarget({
+                kind: "review-pick",
+                defaultCategory: "review",
+                onCustomSelect: onPicked,
+              })
+            }
+            isDirty={showcaseDirty}
+            isPublishing={isPublishing}
+            onPublish={handlePublishShowcase}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* ===================== TAB 4: MEDIA LIBRARY ===================== */}
         {activeTab === "media" && (
           <section className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/6">
@@ -1125,14 +1272,27 @@ export function AdminDashboard({
                   className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/6"
                 >
                   <div className="relative aspect-[4/3] w-full bg-cream-100">
-                    <Image
-                      src={asset.url}
-                      alt={asset.name}
-                      fill
-                      unoptimized={asset.url.startsWith("/uploads/") || asset.url.startsWith("/api/uploads/")}
-                      sizes="(max-width: 640px) 50vw, 20vw"
-                      className="object-cover"
-                    />
+                    {asset.mime_type.startsWith("video/") ? (
+                      <video
+                        src={asset.url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover bg-black"
+                      />
+                    ) : (
+                      <Image
+                        src={asset.url}
+                        alt={asset.name}
+                        fill
+                        unoptimized={
+                          asset.url.startsWith("/uploads/") ||
+                          asset.url.startsWith("/api/uploads/")
+                        }
+                        sizes="(max-width: 640px) 50vw, 20vw"
+                        className="object-cover"
+                      />
+                    )}
                     <span className="absolute bottom-2 left-2 rounded-full bg-navy-950/75 px-2 py-0.5 text-[10px] font-bold text-white capitalize">
                       {asset.category}
                     </span>
