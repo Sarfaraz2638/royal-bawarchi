@@ -151,6 +151,8 @@ export interface PreparationVideo {
   title: string;
   caption: string;
   video_url: string;
+  poster_url?: string;
+  duration_label?: string;
   is_active: boolean;
   sort_order: number;
   created_at: string;

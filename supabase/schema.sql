@@ -126,11 +126,18 @@ create table if not exists public.preparation_videos (
   title text not null,
   caption text not null default '',
   video_url text not null,
+  poster_url text not null default '',
+  duration_label text not null default '',
   is_active boolean not null default true,
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.preparation_videos
+  add column if not exists poster_url text not null default '';
+alter table public.preparation_videos
+  add column if not exists duration_label text not null default '';
 
 -- 9. Customer Review Screenshots (Admin-managed review gallery)
 create table if not exists public.customer_reviews (

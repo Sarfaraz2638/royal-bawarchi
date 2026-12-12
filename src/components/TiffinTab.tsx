@@ -101,7 +101,7 @@ export function TiffinTab({
             </div>
             <h2
               id="weekly-menu-heading"
-              className="mt-2.5 font-serif text-2xl font-bold text-navy-900 sm:text-3xl"
+              className="mt-2 font-serif text-xl font-bold text-navy-900 sm:text-3xl"
             >
               This Week&apos;s 6 Chef-Curated Curries
             </h2>
@@ -127,7 +127,7 @@ export function TiffinTab({
                 <Calendar className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-navy-900">
+                <h3 className="text-base font-bold text-navy-900 sm:text-lg">
                   {week.tuesday_label || "Tuesday Delivery • Weekdays"}
                 </h3>
                 <p className="text-xs text-neutral-500">
@@ -161,7 +161,7 @@ export function TiffinTab({
                 <Clock className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-navy-900">
+                <h3 className="text-base font-bold text-navy-900 sm:text-lg">
                   {week.friday_label || "Friday Delivery • Weekends"}
                 </h3>
                 <p className="text-xs text-neutral-500">

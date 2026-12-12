@@ -82,6 +82,11 @@ async function discoverLocalAssets() {
       category: "hero",
     },
     {
+      dir: path.join(root, "public", "images", "videos"),
+      storagePrefix: "video-posters",
+      category: "general",
+    },
+    {
       dir: path.join(root, "public", "videos"),
       storagePrefix: "videos",
       category: "video",
@@ -489,28 +494,34 @@ async function main() {
   const videoSeed = [
     {
       id: "vid-royal-curry-simmer",
-      title: "Slow-Simmered Nawabi Creamy Curry",
+      title: "Slow-Simmered Nawabi Curry",
       caption:
-        "Fresh cream & hand-chopped coriander swirled over a steaming degchi of rich chef-crafted chicken curry.",
+        "Fresh cream & hand-chopped coriander swirled over a steaming degchi of rich royal chicken curry.",
       video_url: videoUrlFor("royal-curry-simmer.mp4"),
+      poster_url: urlFor("poster-curry-simmer.jpg"),
+      duration_label: "0:21",
       is_active: true,
       sort_order: 1,
     },
     {
       id: "vid-dum-biryani-layering",
-      title: "Steaming Hyderabadi Dum Biryani Layering",
+      title: "Hyderabadi Dum Biryani",
       caption:
-        "Fluffy long-grain basmati rice lifted fresh from the cauldron and layered piping hot over spiced biryani masala.",
+        "Fluffy long-grain basmati rice lifted fresh from the cauldron and layered hot over spiced biryani masala.",
       video_url: videoUrlFor("dum-biryani-layering.mp4"),
+      poster_url: urlFor("poster-biryani-dum.jpg"),
+      duration_label: "0:12",
       is_active: true,
       sort_order: 2,
     },
     {
       id: "vid-fresh-tiffin-prep",
-      title: "Weekly Fresh Tiffin Packing Lineup",
+      title: "Fresh Tiffin Lineup",
       caption:
         "Every Tuesday & Friday container packed steaming hot, sealed fresh, and inspected before dispatch.",
       video_url: videoUrlFor("fresh-tiffin-prep.mp4"),
+      poster_url: urlFor("poster-tiffin-lineup.jpg"),
+      duration_label: "0:16",
       is_active: true,
       sort_order: 3,
     },

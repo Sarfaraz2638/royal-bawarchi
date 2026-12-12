@@ -563,30 +563,36 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
   preparationVideos: [
     {
       id: "vid-royal-curry-simmer",
-      title: "Slow-Simmered Nawabi Creamy Curry",
+      title: "Slow-Simmered Nawabi Curry",
       caption:
-        "Fresh cream & hand-chopped coriander swirled over a steaming degchi of rich chef-crafted chicken curry.",
+        "Fresh cream & hand-chopped coriander swirled over a steaming degchi of rich royal chicken curry.",
       video_url: "/videos/royal-curry-simmer.mp4",
+      poster_url: "/images/videos/poster-curry-simmer.jpg",
+      duration_label: "0:21",
       is_active: true,
       sort_order: 1,
       created_at: NOW,
     },
     {
       id: "vid-dum-biryani-layering",
-      title: "Steaming Hyderabadi Dum Biryani Layering",
+      title: "Hyderabadi Dum Biryani",
       caption:
-        "Fluffy long-grain basmati rice lifted fresh from the cauldron and layered piping hot over spiced biryani masala.",
+        "Fluffy long-grain basmati rice lifted fresh from the cauldron and layered hot over spiced biryani masala.",
       video_url: "/videos/dum-biryani-layering.mp4",
+      poster_url: "/images/videos/poster-biryani-dum.jpg",
+      duration_label: "0:12",
       is_active: true,
       sort_order: 2,
       created_at: NOW,
     },
     {
       id: "vid-fresh-tiffin-prep",
-      title: "Weekly Fresh Tiffin Packing Lineup",
+      title: "Fresh Tiffin Lineup",
       caption:
         "Every Tuesday & Friday container packed steaming hot, sealed fresh, and inspected before dispatch.",
       video_url: "/videos/fresh-tiffin-prep.mp4",
+      poster_url: "/images/videos/poster-tiffin-lineup.jpg",
+      duration_label: "0:16",
       is_active: true,
       sort_order: 3,
       created_at: NOW,

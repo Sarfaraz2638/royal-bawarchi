@@ -54,6 +54,8 @@ export function ShowcaseManagerTab({
   const [videoTitle, setVideoTitle] = useState("");
   const [videoCaption, setVideoCaption] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
+  const [videoPosterUrl, setVideoPosterUrl] = useState("");
+  const [videoDurationLabel, setVideoDurationLabel] = useState("");
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const videoFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -66,6 +68,8 @@ export function ShowcaseManagerTab({
     setVideoTitle("");
     setVideoCaption("");
     setVideoUrl("");
+    setVideoPosterUrl("");
+    setVideoDurationLabel("");
     setVideoModalOpen(true);
   }
 
@@ -74,6 +78,8 @@ export function ShowcaseManagerTab({
     setVideoTitle(v.title);
     setVideoCaption(v.caption);
     setVideoUrl(v.video_url);
+    setVideoPosterUrl(v.poster_url || "");
+    setVideoDurationLabel(v.duration_label || "");
     setVideoModalOpen(true);
   }
 
@@ -138,6 +144,8 @@ export function ShowcaseManagerTab({
                 title: videoTitle.trim(),
                 caption: videoCaption.trim(),
                 video_url: videoUrl.trim(),
+                poster_url: videoPosterUrl.trim(),
+                duration_label: videoDurationLabel.trim(),
               }
             : v
         )
@@ -148,6 +156,8 @@ export function ShowcaseManagerTab({
         title: videoTitle.trim(),
         caption: videoCaption.trim(),
         video_url: videoUrl.trim(),
+        poster_url: videoPosterUrl.trim(),
+        duration_label: videoDurationLabel.trim(),
         is_active: true,
         sort_order: videos.length + 1,
         created_at: new Date().toISOString(),
@@ -321,9 +331,10 @@ export function ShowcaseManagerTab({
                     : "opacity-60 ring-dashed ring-neutral-300"
                 }`}
               >
-                <div className="relative aspect-[9/16] max-h-72 w-full bg-black">
+                <div className="relative aspect-[3/4] max-h-72 w-full bg-black">
                   <video
                     src={v.video_url}
+                    poster={v.poster_url || undefined}
                     controls
                     playsInline
                     preload="metadata"
@@ -716,6 +727,46 @@ export function ShowcaseManagerTab({
                     placeholder="/videos/royal-curry-simmer.mp4 or https://..."
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-navy-900"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-neutral-500">
+                      Cover Poster Image (Optional)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={videoPosterUrl}
+                        onChange={(e) => setVideoPosterUrl(e.target.value)}
+                        placeholder="/images/videos/poster-curry-simmer.jpg"
+                        className="w-full rounded-xl border border-neutral-200 bg-white px-2.5 py-2 text-[11px] font-mono outline-none focus:border-navy-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenReviewImagePicker((asset) =>
+                            setVideoPosterUrl(asset.url)
+                          )
+                        }
+                        className="shrink-0 rounded-xl bg-white px-2.5 py-2 text-[11px] font-bold text-navy-900 ring-1 ring-black/10 hover:bg-navy-900 hover:text-white"
+                      >
+                        Pick
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-neutral-500">
+                      Duration Tag
+                    </label>
+                    <input
+                      type="text"
+                      value={videoDurationLabel}
+                      onChange={(e) => setVideoDurationLabel(e.target.value)}
+                      placeholder="0:18"
+                      className="w-full rounded-xl border border-neutral-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-navy-900"
+                    />
+                  </div>
                 </div>
               </div>
 

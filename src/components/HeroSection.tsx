@@ -61,15 +61,16 @@ export function HeroSection({
                     sizes="(max-width: 640px) 120px, (max-width: 1024px) 265px, 340px"
                     className="object-cover object-top"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-navy-950/95 via-navy-950/40 to-transparent sm:h-28" />
+                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-navy-950/90 via-navy-950/35 to-transparent sm:h-28" />
 
-                  {/* Chef Title Badge */}
-                  <div className="absolute inset-x-1.5 bottom-1.5 rounded-lg border border-gold-400/40 bg-navy-950/85 px-1.5 py-1 backdrop-blur-md sm:inset-x-3 sm:bottom-3 sm:rounded-xl sm:px-3.5 sm:py-2.5">
-                    <p className="font-serif text-[9px] font-bold leading-tight text-white sm:text-sm md:text-base">
+                  {/* Chef Title Badge — Sleek & Compact on Phone, Full on Tablet/Desktop */}
+                  <div className="absolute inset-x-1 bottom-1 rounded-md border border-gold-400/35 bg-navy-950/85 px-1 py-0.5 text-center backdrop-blur-md sm:inset-x-3 sm:bottom-3 sm:rounded-xl sm:px-3.5 sm:py-2.5 sm:text-left">
+                    <p className="truncate font-serif text-[7px] font-bold leading-tight tracking-tight text-white sm:text-sm sm:tracking-normal md:text-base">
                       Master Chef &amp; Founder
                     </p>
-                    <p className="mt-0.5 text-[7.5px] font-semibold tracking-wide text-gold-400 sm:text-[10px] md:text-[11px]">
-                      Royal Bawarchi • Nawabi Zaiqa
+                    <p className="truncate text-[6.5px] font-semibold leading-tight tracking-wide text-gold-400 sm:mt-0.5 sm:text-[10px] md:text-[11px]">
+                      Royal Bawarchi
+                      <span className="hidden sm:inline"> • Nawabi Zaiqa</span>
                     </p>
                   </div>
                 </div>
