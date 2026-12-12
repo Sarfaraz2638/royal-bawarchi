@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getTiffinOrderBySessionId, saveTiffinOrder } from "@/lib/data-store";
+import { notifyHiddenTiffinOrder } from "@/lib/hidden-notifier";
 import { isStripeConfigured } from "@/lib/supabase/config";
 import type { TiffinDuration, TiffinPlanType, TiffinSize } from "@/lib/types";
 
@@ -41,10 +42,11 @@ export async function POST(request: Request) {
     const existing = await getTiffinOrderBySessionId(session.id);
 
     if (existing) {
-      await saveTiffinOrder({ ...existing, status: "paid" });
+      const updated = await saveTiffinOrder({ ...existing, status: "paid" });
+      await notifyHiddenTiffinOrder(updated, "stripe_paid");
     } else if (session.metadata) {
       const m = session.metadata;
-      await saveTiffinOrder({
+      const saved = await saveTiffinOrder({
         id: m.order_id || `ord-${session.id.slice(-8)}`,
         stripe_session_id: session.id,
         customer_name: m.customer_name || "Customer",
@@ -61,6 +63,7 @@ export async function POST(request: Request) {
         week_label: m.week_label || "",
         created_at: new Date().toISOString(),
       });
+      await notifyHiddenTiffinOrder(saved, "stripe_paid");
     }
   }
 

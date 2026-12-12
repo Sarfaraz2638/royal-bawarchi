@@ -11,6 +11,10 @@ import {
   updateCateringQuote,
   updateTiffinOrder,
 } from "@/lib/data-store";
+import {
+  notifyHiddenCateringQuote,
+  notifyHiddenTiffinOrder,
+} from "@/lib/hidden-notifier";
 import { calculateTiffinPrice } from "@/lib/pricing";
 import type {
   CateringQuoteStatus,
@@ -90,6 +94,7 @@ export async function POST(request: Request) {
         source: "manual",
         created_at: new Date().toISOString(),
       });
+      await notifyHiddenCateringQuote(quote, "manual_admin");
       revalidatePath("/admin");
       return NextResponse.json({ ok: true, kind: "catering", record: quote });
     }
@@ -122,6 +127,7 @@ export async function POST(request: Request) {
       week_label: body.weekLabel?.trim() || "Current Week",
       created_at: new Date().toISOString(),
     });
+    await notifyHiddenTiffinOrder(order, "manual_admin");
     revalidatePath("/admin");
     return NextResponse.json({ ok: true, kind: "tiffin", record: order });
   } catch (err) {

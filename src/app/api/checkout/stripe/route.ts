@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { saveTiffinOrder } from "@/lib/data-store";
+import { notifyHiddenTiffinOrder } from "@/lib/hidden-notifier";
 import {
   calculateTiffinPrice,
   NON_VEG_PRO_PRICING,
@@ -194,6 +195,7 @@ export async function POST(request: Request) {
     };
 
     await saveTiffinOrder(demoOrder);
+    await notifyHiddenTiffinOrder(demoOrder, "sandbox_paid");
 
     return NextResponse.json({
       ok: true,

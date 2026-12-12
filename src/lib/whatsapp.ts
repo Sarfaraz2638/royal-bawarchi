@@ -9,6 +9,21 @@ import type {
 export const WHATSAPP_NUMBER =
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "14373653933";
 
+/** Public display phone & tel: URI (always the main public number +1 437-365-3933) */
+export const PUBLIC_PHONE_DISPLAY = formatNorthAmericanPhone(WHATSAPP_NUMBER);
+export const PUBLIC_TEL_HREF = `tel:+${WHATSAPP_NUMBER.replace(/\D/g, "")}`;
+
+function formatNorthAmericanPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `+1 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return `+${digits}`;
+}
+
 const TRAY_SIZE_DISPLAY: Record<TraySize, string> = {
   small: "Small",
   medium: "Medium",

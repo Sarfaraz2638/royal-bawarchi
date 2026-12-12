@@ -255,6 +255,19 @@ export function TiffinTab({
                   href={buildHealthyMealsWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => {
+                    try {
+                      navigator.sendBeacon?.(
+                        "/api/notify/whatsapp-event",
+                        new Blob(
+                          [JSON.stringify({ event: "healthy_meals_waitlist" })],
+                          { type: "application/json" }
+                        )
+                      );
+                    } catch {
+                      // Non-blocking
+                    }
+                  }}
                   className="inline-flex items-center gap-2 rounded-full bg-uber-500 px-5 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-uber-600 sm:text-sm"
                 >
                   <MessageCircle className="h-4 w-4" />

@@ -1,7 +1,13 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, MessageCircle } from "lucide-react";
-import { WHATSAPP_NUMBER } from "@/lib/whatsapp";
+import { Lock, MessageCircle, Phone } from "lucide-react";
+import {
+  PUBLIC_PHONE_DISPLAY,
+  PUBLIC_TEL_HREF,
+  WHATSAPP_NUMBER,
+} from "@/lib/whatsapp";
 
 export function Footer() {
   return (
@@ -33,13 +39,32 @@ export function Footer() {
 
           <div className="flex flex-wrap items-center gap-3">
             <a
+              href={PUBLIC_TEL_HREF}
+              className="inline-flex items-center gap-2 rounded-full border border-gold-400/50 bg-gold-500/15 px-4 py-2.5 text-xs font-bold text-gold-300 transition hover:bg-gold-500 hover:text-white"
+            >
+              <Phone className="h-4 w-4" />
+              <span>Call {PUBLIC_PHONE_DISPLAY}</span>
+            </a>
+            <a
               href={`https://wa.me/${WHATSAPP_NUMBER}`}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                try {
+                  navigator.sendBeacon?.(
+                    "/api/notify/whatsapp-event",
+                    new Blob([JSON.stringify({ event: "direct_whatsapp" })], {
+                      type: "application/json",
+                    })
+                  );
+                } catch {
+                  // Non-blocking
+                }
+              }}
               className="inline-flex items-center gap-2 rounded-full bg-uber-500 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-uber-600"
             >
               <MessageCircle className="h-4 w-4" />
-              <span>Chat on WhatsApp (+1 437-365-3933)</span>
+              <span>Chat on WhatsApp ({PUBLIC_PHONE_DISPLAY})</span>
             </a>
             <Link
               href="/admin"

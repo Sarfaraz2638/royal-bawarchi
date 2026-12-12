@@ -2,6 +2,7 @@ import Link from "next/link";
 import Stripe from "stripe";
 import { CheckoutSuccessClient } from "@/components/CheckoutSuccessClient";
 import { getTiffinOrderBySessionId, saveTiffinOrder } from "@/lib/data-store";
+import { notifyHiddenTiffinOrder } from "@/lib/hidden-notifier";
 import { isStripeConfigured } from "@/lib/supabase/config";
 import type {
   TiffinDuration,
@@ -75,6 +76,7 @@ export default async function CheckoutSuccessPage({
           created_at: order?.created_at || new Date().toISOString(),
         };
         await saveTiffinOrder(order);
+        await notifyHiddenTiffinOrder(order, "stripe_paid");
       }
     } catch (err) {
       console.error("[Royal Bawarchi] Failed verifying Stripe session:", err);

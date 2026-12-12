@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChefHat, Lock, MessageCircle, ShoppingBag, UtensilsCrossed } from "lucide-react";
-import { WHATSAPP_NUMBER } from "@/lib/whatsapp";
+import { ChefHat, Lock, MessageCircle, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { PUBLIC_PHONE_DISPLAY, PUBLIC_TEL_HREF, WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 export type PortalTab = "tiffin" | "catering";
 
@@ -110,9 +110,31 @@ export function Navbar({
           )}
 
           <a
+            href={PUBLIC_TEL_HREF}
+            aria-label={`Call Royal Bawarchi at ${PUBLIC_PHONE_DISPLAY}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-2 text-xs font-semibold text-navy-900 transition hover:border-gold-500 hover:text-gold-600 sm:px-3.5"
+          >
+            <Phone className="h-3.5 w-3.5 text-gold-600" />
+            <span className="hidden lg:inline">{PUBLIC_PHONE_DISPLAY}</span>
+            <span className="lg:hidden">Call</span>
+          </a>
+
+          <a
             href={`https://wa.me/${WHATSAPP_NUMBER}`}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              try {
+                navigator.sendBeacon?.(
+                  "/api/notify/whatsapp-event",
+                  new Blob([JSON.stringify({ event: "direct_whatsapp" })], {
+                    type: "application/json",
+                  })
+                );
+              } catch {
+                // Non-blocking telemetry
+              }
+            }}
             className="hidden items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-neutral-700 transition hover:border-uber-500 hover:text-uber-600 sm:inline-flex"
           >
             <MessageCircle className="h-4 w-4 text-uber-500" />

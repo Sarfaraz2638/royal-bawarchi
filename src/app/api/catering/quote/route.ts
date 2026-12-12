@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { saveCateringQuote } from "@/lib/data-store";
+import { notifyHiddenCateringQuote } from "@/lib/hidden-notifier";
 import type {
   CateringQuoteRecord,
   CateringTraySelection,
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
     };
 
     const saved = await saveCateringQuote(quote);
+    await notifyHiddenCateringQuote(saved, "web_quote");
     revalidatePath("/admin");
 
     return NextResponse.json({ ok: true, quote: saved });

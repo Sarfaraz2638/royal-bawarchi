@@ -268,6 +268,18 @@ export function KitchenShowcaseSection({
               href={shareReviewUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                try {
+                  navigator.sendBeacon?.(
+                    "/api/notify/whatsapp-event",
+                    new Blob([JSON.stringify({ event: "share_review" })], {
+                      type: "application/json",
+                    })
+                  );
+                } catch {
+                  // Non-blocking
+                }
+              }}
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-gold-400/40 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:border-uber-500 hover:bg-uber-500"
             >
               <MessageCircle className="h-4 w-4 text-uber-500" />
@@ -461,6 +473,19 @@ export function KitchenShowcaseSection({
                     href={shareReviewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      try {
+                        navigator.sendBeacon?.(
+                          "/api/notify/whatsapp-event",
+                          new Blob(
+                            [JSON.stringify({ event: "share_review" })],
+                            { type: "application/json" }
+                          )
+                        );
+                      } catch {
+                        // Non-blocking
+                      }
+                    }}
                     className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-uber-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-uber-500/20 transition hover:bg-uber-600"
                   >
                     <MessageCircle className="h-4 w-4" />
