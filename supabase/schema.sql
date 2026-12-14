@@ -117,12 +117,12 @@ create table if not exists public.kitchen_settings (
   id text primary key default 'default',
   kitchen_origin_address text not null default '',
   driver_whatsapp_number text not null default '',
-  interac_email text not null default 'ahmedkhanmohammed6@gmail.com',
+  interac_email text not null default 'royalbawarchi09@gmail.com',
   updated_at timestamptz not null default now()
 );
 
 alter table public.kitchen_settings
-  add column if not exists interac_email text not null default 'ahmedkhanmohammed6@gmail.com';
+  add column if not exists interac_email text not null default 'royalbawarchi09@gmail.com';
 
 -- 8. Kitchen Preparation Videos (Admin-managed showcase reels)
 create table if not exists public.preparation_videos (

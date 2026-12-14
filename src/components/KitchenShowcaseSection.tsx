@@ -691,8 +691,15 @@ export function KitchenShowcaseSection({
                       );
                     })
                   ) : (
-                    <div className="rounded-xl border border-dashed border-white/15 py-8 text-center text-xs text-neutral-400">
-                      Be the first to share a review of Royal Bawarchi!
+                    <div className="flex min-h-[210px] flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-navy-900/40 px-4 py-10 text-center">
+                      <Star className="h-6 w-6 text-gold-400/60" />
+                      <p className="mt-2.5 text-xs font-semibold text-neutral-200">
+                        No customer reviews yet
+                      </p>
+                      <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-neutral-400">
+                        Tap &ldquo;Add Your Review&rdquo; above — customer
+                        reviews will appear directly here.
+                      </p>
                     </div>
                   )}
                 </div>
