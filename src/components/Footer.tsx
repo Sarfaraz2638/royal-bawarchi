@@ -2,14 +2,31 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, MessageCircle, Phone } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LayoutDashboard, LogOut, MessageCircle, Phone } from "lucide-react";
 import {
   PUBLIC_PHONE_DISPLAY,
   PUBLIC_TEL_HREF,
   WHATSAPP_NUMBER,
 } from "@/lib/whatsapp";
 
-export function Footer({ isAdmin = false }: { isAdmin?: boolean }) {
+export function Footer({
+  isAdmin = false,
+  onSignOut,
+}: {
+  isAdmin?: boolean;
+  onSignOut?: () => void;
+}) {
+  const router = useRouter();
+
+  async function handleSignOut() {
+    document.cookie = "rb_guest_access=; path=/; Max-Age=0; SameSite=Lax";
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    if (onSignOut) {
+      onSignOut();
+    }
+    router.refresh();
+  }
   return (
     <footer className="mt-16 border-t border-black/5 bg-navy-950 text-neutral-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -75,6 +92,14 @@ export function Footer({ isAdmin = false }: { isAdmin?: boolean }) {
                 <span>Admin Dashboard</span>
               </Link>
             )}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-neutral-200 transition hover:border-red-400/50 hover:bg-red-500/20 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </button>
           </div>
         </div>
 

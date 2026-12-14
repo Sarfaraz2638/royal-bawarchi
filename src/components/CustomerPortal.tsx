@@ -81,6 +81,7 @@ export function CustomerPortal({
         cateringTrayCount={totalCateringTrays}
         onOpenCateringCart={handleOpenCateringCart}
         isAdmin={isAdmin}
+        onSignOut={() => setHasAccess(false)}
       />
 
       <HeroSection
@@ -196,7 +197,7 @@ export function CustomerPortal({
         />
       </main>
 
-      <Footer isAdmin={isAdmin} />
+      <Footer isAdmin={isAdmin} onSignOut={() => setHasAccess(false)} />
     </div>
   );
 }

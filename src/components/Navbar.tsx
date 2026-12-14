@@ -14,6 +14,7 @@ interface NavbarProps {
   cateringTrayCount: number;
   onOpenCateringCart: () => void;
   isAdmin?: boolean;
+  onSignOut?: () => void;
 }
 
 export function Navbar({
@@ -22,13 +23,17 @@ export function Navbar({
   cateringTrayCount,
   onOpenCateringCart,
   isAdmin = false,
+  onSignOut,
 }: NavbarProps) {
   const router = useRouter();
 
-  async function handleAdminSignOut() {
+  async function handleSignOut() {
+    document.cookie = "rb_guest_access=; path=/; Max-Age=0; SameSite=Lax";
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    if (onSignOut) {
+      onSignOut();
+    }
     router.refresh();
-    window.location.href = "/";
   }
   return (
     <header className="sticky top-0 z-40 border-b border-black/5 bg-white/95 backdrop-blur-md">
@@ -152,25 +157,24 @@ export function Navbar({
           </a>
 
           {isAdmin && (
-            <>
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3 py-2 text-xs font-bold text-gold-400 shadow-sm transition hover:bg-navy-800"
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                <span>Admin Panel</span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleAdminSignOut}
-                title="Sign out of Admin"
-                className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-cream-100 px-2.5 py-2 text-xs font-semibold text-neutral-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Sign Out</span>
-              </button>
-            </>
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3 py-2 text-xs font-bold text-gold-400 shadow-sm transition hover:bg-navy-800"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Admin Panel</span>
+            </Link>
           )}
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            title="Sign out"
+            className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-cream-100 px-2.5 py-2 text-xs font-semibold text-neutral-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 sm:px-3"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Sign Out</span>
+          </button>
         </div>
       </div>
     </header>

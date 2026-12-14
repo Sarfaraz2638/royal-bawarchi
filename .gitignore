@@ -35,6 +35,7 @@ next-env.d.ts
 !/public/uploads/.gitkeep
 /data/local-store.json
 
-# Raw source videos (copied cleanly into /public/videos)
+# Raw source videos & local music tracks (mixed cleanly into /public/videos)
 /videos/
 /new videos/
+/music/
