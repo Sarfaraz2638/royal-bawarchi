@@ -4,18 +4,22 @@ import { signInAdmin } from "@/lib/auth";
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
+      identifier?: string;
       email?: string;
       password?: string;
     };
 
-    if (!body.email || !body.password) {
+    const identifier = (body.identifier || body.email || "").trim();
+    const password = body.password || "";
+
+    if (!identifier || !password) {
       return NextResponse.json(
-        { error: "Email and password are required." },
+        { error: "ID and password are required." },
         { status: 400 }
       );
     }
 
-    const result = await signInAdmin(body.email, body.password);
+    const result = await signInAdmin(identifier, password);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 401 });
     }

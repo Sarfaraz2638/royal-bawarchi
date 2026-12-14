@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseServerClient } from "./supabase/server";
 
 const DEMO_COOKIE_NAME = "rb_admin_session";
+export const GUEST_COOKIE_NAME = "rb_guest_access";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 export interface AdminSession {
@@ -20,13 +21,26 @@ function getDemoSecret(): string {
 
 export function getDemoAdminCredentials() {
   return {
-    email: process.env.LOCAL_ADMIN_EMAIL || "admin@royalbawarchi.com",
-    password: process.env.LOCAL_ADMIN_PASSWORD || "RoyalBawarchi2026!",
+    email:
+      process.env.ADMIN_LOGIN_ID?.trim() ||
+      process.env.LOCAL_ADMIN_EMAIL?.trim() ||
+      "admin@royalbawarchi.com",
+    password:
+      process.env.ADMIN_LOGIN_PASSWORD ||
+      process.env.LOCAL_ADMIN_PASSWORD ||
+      "RoyalBawarchi2026!",
   };
 }
 
-function signDemoToken(email: string, expiresAt: number): string {
-  const payload = `${email}|${expiresAt}`;
+function timingSafeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function signDemoToken(identifier: string, expiresAt: number): string {
+  const payload = `${identifier}|${expiresAt}`;
   const sig = crypto
     .createHmac("sha256", getDemoSecret())
     .update(payload)
@@ -39,26 +53,47 @@ function verifyDemoToken(token: string): string | null {
     const decoded = Buffer.from(token, "base64url").toString("utf8");
     const parts = decoded.split("|");
     if (parts.length !== 3) return null;
-    const [email, expiresStr, sig] = parts;
+    const [identifier, expiresStr, sig] = parts;
     const expiresAt = Number(expiresStr);
-    if (!email || !Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+    if (!identifier || !Number.isFinite(expiresAt) || Date.now() > expiresAt) {
       return null;
     }
     const expectedSig = crypto
       .createHmac("sha256", getDemoSecret())
-      .update(`${email}|${expiresAt}`)
+      .update(`${identifier}|${expiresAt}`)
       .digest("hex");
-    const sigBuf = Buffer.from(sig, "utf8");
-    const expBuf = Buffer.from(expectedSig, "utf8");
-    if (sigBuf.length !== expBuf.length) return null;
-    if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
-    return email;
+    if (!timingSafeCompare(sig, expectedSig)) return null;
+    return identifier;
   } catch {
     return null;
   }
 }
 
+export async function isGuestAccessGranted(): Promise<boolean> {
+  const cookieStore = await cookies();
+  return cookieStore.get(GUEST_COOKIE_NAME)?.value === "1";
+}
+
+export async function grantGuestAccess(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(GUEST_COOKIE_NAME, "1", {
+    httpOnly: false,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  });
+}
+
 export async function getAdminSession(): Promise<AdminSession | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(DEMO_COOKIE_NAME)?.value;
+  if (token) {
+    const identifier = verifyDemoToken(token);
+    if (identifier) {
+      return { email: identifier, mode: "demo" };
+    }
+  }
+
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return null;
@@ -67,61 +102,69 @@ export async function getAdminSession(): Promise<AdminSession | null> {
     return { email: data.user.email, mode: "supabase" };
   }
 
-  const cookieStore = await cookies();
-  const token = cookieStore.get(DEMO_COOKIE_NAME)?.value;
-  if (!token) return null;
-  const email = verifyDemoToken(token);
-  if (!email) return null;
-  return { email, mode: "demo" };
+  return null;
 }
 
 export async function signInAdmin(
-  email: string,
+  identifier: string,
   password: string
 ): Promise<{ ok: true; session: AdminSession } | { ok: false; error: string }> {
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedId = identifier.trim().toLowerCase();
+  const configured = getDemoAdminCredentials();
 
-  if (isSupabaseConfigured()) {
-    const supabase = await createSupabaseServerClient();
-    if (!supabase) {
-      return { ok: false, error: "Supabase client could not be initialized." };
-    }
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: normalizedEmail,
-      password,
+  // Check configured Admin ID + Password first (works with username OR email)
+  const idMatches = normalizedId === configured.email.toLowerCase();
+  const passwordMatches = timingSafeCompare(password, configured.password);
+
+  if (idMatches && passwordMatches) {
+    const expiresAt = Date.now() + SESSION_MAX_AGE * 1000;
+    const token = signDemoToken(configured.email, expiresAt);
+    const cookieStore = await cookies();
+    cookieStore.set(DEMO_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: SESSION_MAX_AGE,
     });
-    if (error || !data.user?.email) {
-      return {
-        ok: false,
-        error: error?.message || "Invalid email or password.",
-      };
+    cookieStore.set(GUEST_COOKIE_NAME, "1", {
+      httpOnly: false,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+    });
+
+    return { ok: true, session: { email: configured.email, mode: "demo" } };
+  }
+
+  // Fall back to Supabase Email/Password Auth if configured and input looks like an email
+  if (isSupabaseConfigured() && normalizedId.includes("@")) {
+    const supabase = await createSupabaseServerClient();
+    if (supabase) {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedId,
+        password,
+      });
+      if (!error && data.user?.email) {
+        const cookieStore = await cookies();
+        cookieStore.set(GUEST_COOKIE_NAME, "1", {
+          httpOnly: false,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+        });
+        return {
+          ok: true,
+          session: { email: data.user.email, mode: "supabase" },
+        };
+      }
     }
-    return { ok: true, session: { email: data.user.email, mode: "supabase" } };
   }
 
-  const demo = getDemoAdminCredentials();
-  if (
-    normalizedEmail !== demo.email.toLowerCase() ||
-    password !== demo.password
-  ) {
-    return {
-      ok: false,
-      error: "Invalid credentials. Check the demo admin email and password.",
-    };
-  }
-
-  const expiresAt = Date.now() + SESSION_MAX_AGE * 1000;
-  const token = signDemoToken(demo.email, expiresAt);
-  const cookieStore = await cookies();
-  cookieStore.set(DEMO_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-  });
-
-  return { ok: true, session: { email: demo.email, mode: "demo" } };
+  return {
+    ok: false,
+    error: "Invalid ID or password. Customers can tap Continue as Guest.",
+  };
 }
 
 export async function signOutAdmin(): Promise<void> {
@@ -133,4 +176,5 @@ export async function signOutAdmin(): Promise<void> {
   }
   const cookieStore = await cookies();
   cookieStore.delete(DEMO_COOKIE_NAME);
+  cookieStore.delete(GUEST_COOKIE_NAME);
 }

@@ -598,5 +598,45 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       created_at: NOW,
     },
   ],
-  customerReviews: [],
+  customerReviews: [
+    {
+      id: "rev-family-1",
+      customer_name: "Amina & Tariq S.",
+      caption:
+        "Best authentic Hyderabadi taste in the GTA — every Tuesday & Friday tiffin menu feels like a royal family dawat!",
+      image_url: "",
+      rating: 5,
+      service_type: "Tiffin Service",
+      source: "website",
+      is_active: true,
+      sort_order: 1,
+      created_at: "2026-12-08T18:30:00.000Z",
+    },
+    {
+      id: "rev-family-2",
+      customer_name: "Imran K.",
+      caption:
+        "Ordered Large Chicken Dum Biryani and Haleem trays for 45 guests. Every single person asked where the food was from!",
+      image_url: "",
+      rating: 5,
+      service_type: "Catering",
+      source: "website",
+      is_active: true,
+      sort_order: 2,
+      created_at: "2026-12-09T20:15:00.000Z",
+    },
+    {
+      id: "rev-family-3",
+      customer_name: "Nadia R.",
+      caption:
+        "Generous portions, spotless packaging, and rich homemade masala flavors — always delivered hot and on time.",
+      image_url: "",
+      rating: 5,
+      service_type: "Tiffin Service",
+      source: "website",
+      is_active: true,
+      sort_order: 3,
+      created_at: "2026-12-10T17:45:00.000Z",
+    },
+  ],
 };

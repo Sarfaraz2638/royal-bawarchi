@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { ChefHat, UtensilsCrossed } from "lucide-react";
 import type { LivePortalData } from "@/lib/data-store";
 import type { TraySize } from "@/lib/types";
+import { AccessGateScreen } from "./AccessGateScreen";
 import { CateringTab, type CateringQuantities } from "./CateringTab";
 import { ChefHeritageSection } from "./ChefHeritageSection";
+import { FoodCollageMarquee } from "./FoodCollageMarquee";
 import { Footer } from "./Footer";
 import { HeroSection } from "./HeroSection";
 import { KitchenShowcaseSection } from "./KitchenShowcaseSection";
@@ -16,13 +18,20 @@ interface CustomerPortalProps {
   data: LivePortalData;
   stripeLiveMode: boolean;
   initialTab?: PortalTab;
+  isAdmin?: boolean;
+  initialHasAccess?: boolean;
 }
 
 export function CustomerPortal({
   data,
   stripeLiveMode,
   initialTab = "tiffin",
+  isAdmin = false,
+  initialHasAccess = false,
 }: CustomerPortalProps) {
+  const [hasAccess, setHasAccess] = useState<boolean>(
+    isAdmin || initialHasAccess
+  );
   const [activeTab, setActiveTab] = useState<PortalTab>(initialTab);
   const [cateringQuantities, setCateringQuantities] =
     useState<CateringQuantities>({});
@@ -62,6 +71,10 @@ export function CustomerPortal({
     setIsCateringDrawerOpen(true);
   }
 
+  if (!hasAccess) {
+    return <AccessGateScreen onContinueAsGuest={() => setHasAccess(true)} />;
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar
@@ -69,6 +82,7 @@ export function CustomerPortal({
         onTabChange={setActiveTab}
         cateringTrayCount={totalCateringTrays}
         onOpenCateringCart={handleOpenCateringCart}
+        isAdmin={isAdmin}
       />
 
       <HeroSection
@@ -168,17 +182,23 @@ export function CustomerPortal({
           />
         )}
 
-        {/* Chef Portrait & Vijayawada-Hyderabad Heritage Showcase */}
+        {/* Chef Portrait & Heritage Showcase (Untouched) */}
         <ChefHeritageSection />
 
-        {/* Kitchen Preparation Videos & Customer Review Screenshots */}
+        {/* Kitchen Preparation Videos & Direct Website Customer Reviews */}
         <KitchenShowcaseSection
           videos={data.preparationVideos}
           reviews={data.customerReviews}
         />
+
+        {/* Continuous Moving Food Collage Gallery (Right Below Preparation Videos) */}
+        <FoodCollageMarquee
+          tiffinItems={data.allTiffinItems}
+          cateringItems={data.cateringItems}
+        />
       </main>
 
-      <Footer />
+      <Footer isAdmin={isAdmin} />
     </div>
   );
 }

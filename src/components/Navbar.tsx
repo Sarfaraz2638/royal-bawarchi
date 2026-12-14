@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChefHat, Lock, MessageCircle, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChefHat, LayoutDashboard, LogOut, MessageCircle, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { PUBLIC_PHONE_DISPLAY, PUBLIC_TEL_HREF, WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 export type PortalTab = "tiffin" | "catering";
@@ -12,6 +13,7 @@ interface NavbarProps {
   onTabChange: (tab: PortalTab) => void;
   cateringTrayCount: number;
   onOpenCateringCart: () => void;
+  isAdmin?: boolean;
 }
 
 export function Navbar({
@@ -19,7 +21,15 @@ export function Navbar({
   onTabChange,
   cateringTrayCount,
   onOpenCateringCart,
+  isAdmin = false,
 }: NavbarProps) {
+  const router = useRouter();
+
+  async function handleAdminSignOut() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    router.refresh();
+    window.location.href = "/";
+  }
   return (
     <header className="sticky top-0 z-40 border-b border-black/5 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -141,13 +151,26 @@ export function Navbar({
             WhatsApp
           </a>
 
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-cream-100 px-3 py-2 text-xs font-semibold text-navy-900 transition hover:bg-navy-900 hover:text-white"
-          >
-            <Lock className="h-3.5 w-3.5" />
-            <span>Admin</span>
-          </Link>
+          {isAdmin && (
+            <>
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3 py-2 text-xs font-bold text-gold-400 shadow-sm transition hover:bg-navy-800"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>Admin Panel</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleAdminSignOut}
+                title="Sign out of Admin"
+                className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-cream-100 px-2.5 py-2 text-xs font-semibold text-neutral-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Sign Out</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </header>

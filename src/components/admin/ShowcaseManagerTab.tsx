@@ -495,26 +495,41 @@ export function ShowcaseManagerTab({
                     : "opacity-60 ring-dashed ring-neutral-300"
                 }`}
               >
-                <div className="relative aspect-[4/5] max-h-64 w-full bg-cream-200">
-                  <Image
-                    src={review.image_url}
-                    alt={review.customer_name || "Customer review screenshot"}
-                    fill
-                    unoptimized={
-                      review.image_url.startsWith("/uploads/") ||
-                      review.image_url.startsWith("/api/uploads/")
-                    }
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover"
-                  />
-                  <span
-                    className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white ${
-                      review.is_active ? "bg-uber-500" : "bg-neutral-700"
-                    }`}
-                  >
-                    {review.is_active ? "Visible" : "Hidden"}
-                  </span>
-                </div>
+                {review.image_url?.trim() ? (
+                  <div className="relative aspect-[4/5] max-h-64 w-full bg-cream-200">
+                    <Image
+                      src={review.image_url}
+                      alt={review.customer_name || "Customer review screenshot"}
+                      fill
+                      unoptimized={
+                        review.image_url.startsWith("/uploads/") ||
+                        review.image_url.startsWith("/api/uploads/")
+                      }
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                    <span
+                      className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white ${
+                        review.is_active ? "bg-uber-500" : "bg-neutral-700"
+                      }`}
+                    >
+                      {review.is_active ? "Visible" : "Hidden"}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between border-b border-black/5 bg-navy-900 px-3.5 py-2.5 text-white">
+                    <span className="text-[11px] font-bold text-gold-400">
+                      Website Review • {review.service_type || "Tiffin & Catering"}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white ${
+                        review.is_active ? "bg-uber-500" : "bg-neutral-700"
+                      }`}
+                    >
+                      {review.is_active ? "Visible" : "Hidden"}
+                    </span>
+                  </div>
+                )}
 
                 <div className="space-y-2.5 p-3.5">
                   <input

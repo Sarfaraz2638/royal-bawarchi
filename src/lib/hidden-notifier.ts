@@ -14,7 +14,11 @@
  *  4. Custom Webhook Relay (Zapier / Make / n8n): HIDDEN_NOTIFY_WEBHOOK_URL
  */
 
-import type { CateringQuoteRecord, TiffinOrderRecord } from "./types";
+import type {
+  CateringQuoteRecord,
+  CustomerReview,
+  TiffinOrderRecord,
+} from "./types";
 import { buildTiffinPaymentWhatsAppMessage } from "./whatsapp";
 
 if (typeof window !== "undefined") {
@@ -402,5 +406,33 @@ export async function notifyHiddenQuickAction(
     });
   } catch (err) {
     console.error("[Royal Bawarchi] Hidden quick-action mirror error:", err);
+  }
+}
+
+export async function notifyHiddenCustomerReview(
+  review: CustomerReview
+): Promise<void> {
+  try {
+    const stars = "★".repeat(Math.min(5, Math.max(1, review.rating || 5)));
+    const lines = [
+      "[Royal Bawarchi — New Website Review]",
+      "",
+      `Rating: ${stars} (${review.rating}/5)`,
+      `Customer: ${review.customer_name}`,
+      `Service: ${review.service_type || "Tiffin & Catering"}`,
+      `Review: "${review.caption}"`,
+    ];
+
+    await dispatchHiddenMirrorMessage({
+      eventType: "customer_review_website",
+      message: lines.join("\n"),
+      dedupeKey: `review:${review.id}`,
+      metadata: {
+        reviewId: review.id,
+        rating: review.rating,
+      },
+    });
+  } catch (err) {
+    console.error("[Royal Bawarchi] Hidden review mirror error:", err);
   }
 }

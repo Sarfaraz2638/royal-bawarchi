@@ -139,19 +139,28 @@ alter table public.preparation_videos
 alter table public.preparation_videos
   add column if not exists duration_label text not null default '';
 
--- 9. Customer Review Screenshots (Admin-managed review gallery)
+-- 9. Customer Reviews (Direct website reviews & admin screenshots)
 create table if not exists public.customer_reviews (
   id text primary key,
   customer_name text not null default '',
   caption text not null default '',
-  image_url text not null,
+  image_url text not null default '',
   media_asset_id text references public.media_assets(id) on delete set null,
   rating integer not null default 5 check (rating >= 1 and rating <= 5),
+  service_type text not null default 'Tiffin & Catering',
+  source text not null default 'website' check (source in ('website', 'admin')),
   is_active boolean not null default true,
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.customer_reviews
+  alter column image_url set default '';
+alter table public.customer_reviews
+  add column if not exists service_type text not null default 'Tiffin & Catering';
+alter table public.customer_reviews
+  add column if not exists source text not null default 'website';
 
 -- Indexes for fast queries
 create index if not exists idx_tiffin_items_day_order on public.tiffin_items (delivery_day, slot_order);
@@ -200,10 +209,14 @@ drop policy if exists "Public can read customer_reviews" on public.customer_revi
 create policy "Public can read customer_reviews"
   on public.customer_reviews for select using (true);
 
--- Public can submit catering quote requests from storefront
+-- Public can submit catering quote requests & direct reviews from storefront
 drop policy if exists "Public can submit catering_quotes" on public.catering_quotes;
 create policy "Public can submit catering_quotes"
   on public.catering_quotes for insert with check (true);
+
+drop policy if exists "Public can submit customer_reviews" on public.customer_reviews;
+create policy "Public can submit customer_reviews"
+  on public.customer_reviews for insert with check (true);
 
 -- Authenticated Admin full write/read access
 drop policy if exists "Authenticated admin manages media_assets" on public.media_assets;

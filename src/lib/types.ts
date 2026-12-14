@@ -166,6 +166,8 @@ export interface CustomerReview {
   image_url: string;
   media_asset_id?: string | null;
   rating: number;
+  service_type?: string;
+  source?: "website" | "admin";
   is_active: boolean;
   sort_order: number;
   created_at: string;

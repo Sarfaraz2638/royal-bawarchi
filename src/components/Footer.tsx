@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, MessageCircle, Phone } from "lucide-react";
+import { LayoutDashboard, MessageCircle, Phone } from "lucide-react";
 import {
   PUBLIC_PHONE_DISPLAY,
   PUBLIC_TEL_HREF,
   WHATSAPP_NUMBER,
 } from "@/lib/whatsapp";
 
-export function Footer() {
+export function Footer({ isAdmin = false }: { isAdmin?: boolean }) {
   return (
     <footer className="mt-16 border-t border-black/5 bg-navy-950 text-neutral-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -66,13 +66,15 @@ export function Footer() {
               <MessageCircle className="h-4 w-4" />
               <span>Chat on WhatsApp ({PUBLIC_PHONE_DISPLAY})</span>
             </a>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-neutral-200 transition hover:bg-white/15"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              <span>Kitchen Admin Portal</span>
-            </Link>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-white/10 px-4 py-2.5 text-xs font-semibold text-gold-300 transition hover:bg-white/20"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>Admin Dashboard</span>
+              </Link>
+            )}
           </div>
         </div>
 

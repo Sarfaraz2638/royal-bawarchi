@@ -104,11 +104,23 @@ export function HeroSection({
 
             {/* Uber Eats-style Merchant Metadata Strip */}
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-neutral-100 sm:mt-5 sm:gap-2.5 sm:text-xs md:text-sm">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 backdrop-blur-sm sm:gap-1.5 sm:px-3 sm:py-1.5">
-                <Star className="h-2.5 w-2.5 fill-gold-400 text-gold-400 sm:h-3.5 sm:w-3.5" />
+              <button
+                type="button"
+                onClick={() => {
+                  document
+                    .getElementById("customer-reviews")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                aria-label="Jump to Customer Reviews"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-gold-400/45 bg-white/14 px-2.5 py-0.5 backdrop-blur-sm transition hover:border-gold-400 hover:bg-gold-500/25 sm:gap-1.5 sm:px-3.5 sm:py-1.5"
+              >
+                <Star className="h-2.5 w-2.5 fill-gold-400 text-gold-400 transition-transform group-hover:scale-110 sm:h-3.5 sm:w-3.5" />
                 <strong className="font-bold text-white">4.9</strong>
-                <span className="text-neutral-300">(400+)</span>
-              </span>
+                <span className="text-neutral-200">(400+)</span>
+                <span className="text-[9px] font-bold text-gold-300 sm:text-[11px]">
+                  ↓
+                </span>
+              </button>
               <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 backdrop-blur-sm sm:gap-1.5 sm:px-3 sm:py-1.5">
                 <CalendarDays className="h-2.5 w-2.5 text-uber-500 sm:h-3.5 sm:w-3.5" />
                 <span>Week of {weekLabel}</span>

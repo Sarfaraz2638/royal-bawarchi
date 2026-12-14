@@ -495,9 +495,11 @@ export async function publishShowcase(payload: {
           id: r.id || `rev-${crypto.randomUUID().slice(0, 8)}`,
           customer_name: r.customer_name.trim(),
           caption: r.caption.trim(),
-          image_url: r.image_url.trim(),
+          image_url: (r.image_url || "").trim(),
           media_asset_id: r.media_asset_id ?? null,
           rating: Math.min(5, Math.max(1, Number(r.rating) || 5)),
+          service_type: r.service_type?.trim() || "Tiffin & Catering",
+          source: r.source === "admin" ? "admin" : "website",
           is_active: Boolean(r.is_active),
           sort_order: idx + 1,
           created_at: r.created_at || now,
@@ -547,8 +549,10 @@ export async function publishShowcase(payload: {
       id: r.id || `rev-${crypto.randomUUID().slice(0, 8)}`,
       customer_name: r.customer_name.trim(),
       caption: r.caption.trim(),
-      image_url: r.image_url.trim(),
+      image_url: (r.image_url || "").trim(),
       rating: Math.min(5, Math.max(1, Number(r.rating) || 5)),
+      service_type: r.service_type?.trim() || "Tiffin & Catering",
+      source: r.source === "admin" ? "admin" : "website",
       sort_order: idx + 1,
       created_at: r.created_at || now,
       updated_at: now,
@@ -556,6 +560,49 @@ export async function publishShowcase(payload: {
   }
   await writeLocalStore(local);
   return shapePortalData(local, "local");
+}
+
+export async function addCustomerReview(
+  review: CustomerReview
+): Promise<CustomerReview> {
+  const now = new Date().toISOString();
+  const normalized: CustomerReview = {
+    ...review,
+    id: review.id || `rev-web-${crypto.randomUUID().slice(0, 10)}`,
+    customer_name: review.customer_name.trim(),
+    caption: review.caption.trim(),
+    image_url: (review.image_url || "").trim(),
+    media_asset_id: review.media_asset_id ?? null,
+    rating: Math.min(5, Math.max(1, Number(review.rating) || 5)),
+    service_type: review.service_type?.trim() || "Tiffin & Catering",
+    source: review.source || "website",
+    is_active: true,
+    sort_order: 0,
+    created_at: review.created_at || now,
+    updated_at: now,
+  };
+
+  if (isSupabaseConfigured()) {
+    const supabase = await getWriteSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("customer_reviews")
+        .insert(normalized);
+      if (!error) return normalized;
+      console.error("[Royal Bawarchi] Failed saving customer review to Supabase:", error);
+    }
+  }
+
+  const local = await readLocalStore();
+  const updated = [normalized, ...(local.customerReviews ?? [])].map(
+    (item, idx) => ({
+      ...item,
+      sort_order: idx + 1,
+    })
+  );
+  local.customerReviews = updated;
+  await writeLocalStore(local);
+  return updated[0];
 }
 
 export async function listMediaAssets(): Promise<MediaAsset[]> {

@@ -3,12 +3,15 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
-  MessageCircle,
+  Loader2,
+  MessageSquarePlus,
   Pause,
   Play,
+  Send,
   Sparkles,
   Star,
   Volume2,
@@ -17,12 +20,18 @@ import {
   ZoomIn,
 } from "lucide-react";
 import type { CustomerReview, PreparationVideo } from "@/lib/types";
-import { WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 interface KitchenShowcaseSectionProps {
   videos: PreparationVideo[];
   reviews: CustomerReview[];
 }
+
+const SERVICE_TAG_OPTIONS = [
+  "Tiffin Service",
+  "Catering",
+  "Dum Biryani & Haleem",
+  "Tiffin & Catering",
+] as const;
 
 function ReelPreviewCard({
   video,
@@ -66,7 +75,6 @@ function ReelPreviewCard({
       className="group relative flex flex-col overflow-hidden rounded-2xl border border-gold-400/30 bg-navy-900 text-left shadow-xl shadow-black/30 transition-all duration-300 hover:-translate-y-1 hover:border-gold-400/80 hover:shadow-2xl hover:shadow-gold-500/15 focus:outline-none focus:ring-2 focus:ring-gold-400"
     >
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-navy-950">
-        {/* Bespoke Editorial Cover Poster */}
         {hasPoster ? (
           <Image
             src={video.poster_url!}
@@ -80,7 +88,6 @@ function ReelPreviewCard({
           />
         ) : null}
 
-        {/* Smooth Muted Hover Video Preview (or Base Frame if Admin uploaded video without poster) */}
         <video
           ref={previewVideoRef}
           src={video.video_url}
@@ -97,10 +104,8 @@ function ReelPreviewCard({
           }`}
         />
 
-        {/* Cinema Gradient Vignette */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/25 to-navy-950/45" />
 
-        {/* Top Badges */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
           <span className="rounded-full border border-gold-400/40 bg-navy-950/75 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-gold-400 backdrop-blur-md">
             0{index + 1}
@@ -112,14 +117,12 @@ function ReelPreviewCard({
           )}
         </div>
 
-        {/* Center Burnished-Gold Glass Play Orb (Lifted slightly so bottom title breathes) */}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-14">
           <span className="flex h-13 w-13 items-center justify-center rounded-full border border-gold-400/75 bg-navy-950/55 text-white shadow-2xl backdrop-blur-md transition-all duration-300 group-hover:scale-110 group-hover:border-gold-300 group-hover:bg-gold-500">
             <Play className="ml-0.5 h-5 w-5 fill-current" />
           </span>
         </div>
 
-        {/* Bottom Title & Poetic Caption */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4">
           <h4 className="font-serif text-base font-bold leading-snug text-white">
             {video.title}
@@ -144,8 +147,33 @@ export function KitchenShowcaseSection({
   reviews,
 }: KitchenShowcaseSectionProps) {
   const activeVideos = videos.filter((v) => v.is_active && v.video_url.trim());
-  const activeReviews = reviews.filter((r) => r.is_active && r.image_url.trim());
 
+  const [liveReviews, setLiveReviews] = useState<CustomerReview[]>(() =>
+    reviews.filter(
+      (r) => r.is_active && (r.image_url?.trim() || r.caption?.trim())
+    )
+  );
+
+  // Sync if server prop updates
+  useEffect(() => {
+    setLiveReviews(
+      reviews.filter(
+        (r) => r.is_active && (r.image_url?.trim() || r.caption?.trim())
+      )
+    );
+  }, [reviews]);
+
+  // Direct Website Review Composer State
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewerName, setReviewerName] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewService, setReviewService] = useState<string>("Tiffin Service");
+  const [reviewText, setReviewText] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSuccess, setReviewSuccess] = useState(false);
+
+  // Cinema Video Modal State
   const [activeVideoIndex, setActiveVideoIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
@@ -169,7 +197,6 @@ export function KitchenShowcaseSection({
       const p = el.play();
       if (p) {
         p.catch(() => {
-          // If browser blocks unmuted autoplay, retry muted smoothly
           el.muted = true;
           setIsMuted(true);
           el.play().catch(() => {});
@@ -199,10 +226,6 @@ export function KitchenShowcaseSection({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeVideoIndex, activeVideos.length]);
 
-  if (activeVideos.length === 0 && activeReviews.length === 0) {
-    return null;
-  }
-
   function togglePlayPause() {
     const el = modalVideoRef.current;
     if (!el) return;
@@ -222,9 +245,75 @@ export function KitchenShowcaseSection({
     setIsMuted(el.muted);
   }
 
-  const shareReviewUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    "Hi Royal Bawarchi! Here is my review of your Tiffin / Catering food:"
-  )}`;
+  async function handleSubmitDirectReview(e: React.FormEvent) {
+    e.preventDefault();
+    setReviewError(null);
+    setReviewSuccess(false);
+
+    if (reviewerName.trim().length < 2) {
+      setReviewError("Please enter your name.");
+      return;
+    }
+    if (reviewText.trim().length < 5) {
+      setReviewError("Please write a short review about your food.");
+      return;
+    }
+
+    setIsSubmittingReview(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: reviewerName.trim(),
+          rating: reviewRating,
+          serviceType: reviewService,
+          comment: reviewText.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        review?: CustomerReview;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.review) {
+        throw new Error(data.error || "Could not post your review.");
+      }
+
+      setLiveReviews((prev) => [data.review!, ...prev]);
+      setReviewerName("");
+      setReviewText("");
+      setReviewRating(5);
+      setShowReviewForm(false);
+      setReviewSuccess(true);
+      setTimeout(() => setReviewSuccess(false), 6000);
+    } catch (err) {
+      setReviewError(
+        err instanceof Error ? err.message : "Could not post your review."
+      );
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  }
+
+  function openReviewComposerAndScroll() {
+    setShowReviewForm(true);
+    setReviewSuccess(false);
+    document
+      .getElementById("customer-reviews")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Blend submitted review ratings with existing 400+ family baseline cleanly
+  const averageRating =
+    liveReviews.length > 0
+      ? (
+          (4.9 * 40 +
+            liveReviews.reduce((acc, r) => acc + (r.rating || 5), 0)) /
+          (40 + liveReviews.length)
+        ).toFixed(1)
+      : "4.9";
 
   return (
     <section
@@ -260,41 +349,24 @@ export function KitchenShowcaseSection({
               <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-neutral-300 sm:text-sm">
                 Tap any reel to step inside our kitchen — steaming Dum Biryani,
                 slow-simmered Nawabi curries, and spotless fresh tiffin prep,
-                paired with real love from families we serve.
+                paired with verified reviews from families we serve.
               </p>
             </div>
 
-            <a
-              href={shareReviewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                try {
-                  navigator.sendBeacon?.(
-                    "/api/notify/whatsapp-event",
-                    new Blob([JSON.stringify({ event: "share_review" })], {
-                      type: "application/json",
-                    })
-                  );
-                } catch {
-                  // Non-blocking
-                }
-              }}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-gold-400/40 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:border-uber-500 hover:bg-uber-500"
+            <button
+              type="button"
+              onClick={openReviewComposerAndScroll}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-gold-400/50 bg-gold-500/15 px-5 py-2.5 text-xs font-bold text-gold-300 backdrop-blur-md transition hover:bg-gold-500 hover:text-white"
             >
-              <MessageCircle className="h-4 w-4 text-uber-500" />
-              <span>Share Your Review</span>
-            </a>
+              <MessageSquarePlus className="h-4 w-4" />
+              <span>Write a Review</span>
+            </button>
           </div>
 
-          {/* Side-by-Side Luxury Grid: Preparation Videos (Left) + Customer Reviews (Right) */}
+          {/* Side-by-Side Luxury Grid: Preparation Videos (Left) + Direct Customer Reviews (Right) */}
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
             {/* LEFT: Editorial Preparation Video Reels */}
-            <div
-              className={
-                activeReviews.length > 0 ? "lg:col-span-7" : "lg:col-span-8"
-              }
-            >
+            <div className="lg:col-span-7">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-gold-400/40 bg-gold-500/15 text-gold-400">
@@ -319,7 +391,7 @@ export function KitchenShowcaseSection({
                 <div
                   className={`grid grid-cols-1 gap-4 ${
                     activeVideos.length === 1
-                      ? "sm:grid-cols-1 max-w-xs"
+                      ? "max-w-xs sm:grid-cols-1"
                       : activeVideos.length === 2
                         ? "sm:grid-cols-2"
                         : "sm:grid-cols-3"
@@ -341,12 +413,8 @@ export function KitchenShowcaseSection({
               )}
             </div>
 
-            {/* RIGHT: Customer Reviews Screenshots (Right Beside the Videos) */}
-            <div
-              className={
-                activeReviews.length > 0 ? "lg:col-span-5" : "lg:col-span-4"
-              }
-            >
+            {/* RIGHT: Direct Website Customer Reviews Panel (Scroll Target for Hero 4.9 Pill) */}
+            <div id="customer-reviews" className="scroll-mt-28 lg:col-span-5">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gold-500 text-white shadow-sm">
@@ -357,142 +425,247 @@ export function KitchenShowcaseSection({
                       Customer Reviews
                     </h3>
                     <p className="text-[11px] text-neutral-400">
-                      Real screenshots &amp; feedback from our families
+                      Real reviews from our families — add yours directly below
                     </p>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-bold text-gold-300">
                   <Star className="h-3 w-3 fill-gold-400 text-gold-400" />
-                  4.9
+                  {averageRating}
                 </span>
               </div>
 
-              {activeReviews.length > 0 ? (
-                <div
-                  className={`grid gap-3 ${
-                    activeReviews.length === 1 ? "grid-cols-1" : "grid-cols-2"
-                  }`}
-                >
-                  {activeReviews.map((review) => {
-                    const isDynamic =
-                      review.image_url.startsWith("/uploads/") ||
-                      review.image_url.startsWith("/api/uploads/");
-                    return (
-                      <button
-                        key={review.id}
-                        type="button"
-                        onClick={() => setLightboxReview(review)}
-                        className="group flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] text-left shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-gold-400/70"
-                      >
-                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-navy-900">
-                          <Image
-                            src={review.image_url}
-                            alt={
-                              review.customer_name
-                                ? `Review by ${review.customer_name}`
-                                : "Royal Bawarchi customer review screenshot"
-                            }
-                            fill
-                            unoptimized={isDynamic}
-                            sizes="(max-width: 1024px) 50vw, 22vw"
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
-                          <span className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-navy-950/80 text-white backdrop-blur-xs transition group-hover:bg-gold-500">
-                            <ZoomIn className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <div className="p-2.5">
-                          <div className="flex items-center gap-0.5">
-                            {Array.from({ length: review.rating || 5 }).map(
-                              (_, i) => (
-                                <Star
-                                  key={i}
-                                  className="h-3 w-3 fill-gold-400 text-gold-400"
-                                />
-                              )
-                            )}
-                          </div>
-                          {review.customer_name && (
-                            <p className="mt-1 truncate text-xs font-bold text-white">
-                              {review.customer_name}
-                            </p>
-                          )}
-                          {review.caption && (
-                            <p className="mt-0.5 line-clamp-2 text-[11px] text-neutral-300">
-                              {review.caption}
-                            </p>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* Harmonious Dark-Glass Review Spotlight Until Screenshots Are Uploaded */
-                <div className="flex flex-col justify-between rounded-2xl border border-gold-400/25 bg-white/[0.05] p-5 backdrop-blur-md">
+              <div className="rounded-2xl border border-gold-400/25 bg-white/[0.04] p-4 backdrop-blur-md sm:p-5">
+                {/* Summary Bar + Write Review Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                   <div>
-                    <div className="inline-flex items-center gap-1 rounded-full border border-gold-400/35 bg-navy-900/80 px-3 py-1 text-xs font-bold text-gold-300">
+                    <div className="inline-flex items-center gap-1 text-xs font-bold text-gold-300">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star
                           key={i}
                           className="h-3.5 w-3.5 fill-gold-400 text-gold-400"
                         />
                       ))}
-                      <span className="ml-1 text-white">4.9 / 5</span>
+                      <span className="ml-1 text-white">
+                        {averageRating} / 5
+                      </span>
                     </div>
-
-                    <h4 className="mt-4 font-serif text-xl font-bold text-white">
-                      Loved by 400+ Families
-                    </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-neutral-300">
-                      Piping-hot Tuesday &amp; Friday tiffin drops, rich
-                      slow-cooked Haleem, and aromatic Dum Biryani catering
-                      trays.
+                    <p className="mt-0.5 text-[11px] text-neutral-300">
+                      Trusted by 400+ families across the GTA
                     </p>
-
-                    <div className="mt-4 space-y-2.5 text-xs">
-                      {[
-                        "“Best authentic Hyderabadi taste — every weekly menu feels like a royal dawat.”",
-                        "“Generous portions, spotless packaging, and always delivered fresh on Tuesday & Friday.”",
-                      ].map((quote) => (
-                        <div
-                          key={quote}
-                          className="rounded-xl border border-white/10 bg-navy-900/75 p-3 text-neutral-200"
-                        >
-                          <p className="italic leading-relaxed">{quote}</p>
-                          <p className="mt-1.5 flex items-center gap-1 text-[10px] font-bold text-gold-400 uppercase">
-                            <Sparkles className="h-3 w-3" />
-                            Verified Tiffin &amp; Catering Family
-                          </p>
-                        </div>
-                      ))}
-                    </div>
                   </div>
 
-                  <a
-                    href={shareReviewUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
                     onClick={() => {
-                      try {
-                        navigator.sendBeacon?.(
-                          "/api/notify/whatsapp-event",
-                          new Blob(
-                            [JSON.stringify({ event: "share_review" })],
-                            { type: "application/json" }
-                          )
-                        );
-                      } catch {
-                        // Non-blocking
-                      }
+                      setShowReviewForm((prev) => !prev);
+                      setReviewError(null);
                     }}
-                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-uber-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-uber-500/20 transition hover:bg-uber-600"
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                      showReviewForm
+                        ? "border border-white/20 bg-white/10 text-neutral-200 hover:bg-white/20"
+                        : "bg-uber-500 text-white shadow-md shadow-uber-500/20 hover:bg-uber-600"
+                    }`}
                   >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>Send Your Review on WhatsApp</span>
-                  </a>
+                    {showReviewForm ? (
+                      <>
+                        <X className="h-3.5 w-3.5" />
+                        <span>Cancel</span>
+                      </>
+                    ) : (
+                      <>
+                        <MessageSquarePlus className="h-3.5 w-3.5" />
+                        <span>Add Your Review</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-              )}
+
+                {/* Confirmation Banner */}
+                {reviewSuccess && (
+                  <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-semibold text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span>
+                      Thank you! Your review has been published below.
+                    </span>
+                  </div>
+                )}
+
+                {/* Direct On-Website Review Form */}
+                {showReviewForm && (
+                  <form
+                    onSubmit={handleSubmitDirectReview}
+                    className="mt-4 space-y-3 rounded-xl border border-gold-400/35 bg-navy-900/90 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">
+                        Your Rating
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setReviewRating(star)}
+                            aria-label={`Rate ${star} out of 5 stars`}
+                            className="rounded p-0.5 transition hover:scale-110"
+                          >
+                            <Star
+                              className={`h-5 w-5 ${
+                                star <= reviewRating
+                                  ? "fill-gold-400 text-gold-400"
+                                  : "text-neutral-500"
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={reviewerName}
+                        onChange={(e) => setReviewerName(e.target.value)}
+                        placeholder="Your Name * (e.g. Ayesha M.)"
+                        className="w-full rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs text-white placeholder:text-neutral-400 outline-none focus:border-gold-400"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {SERVICE_TAG_OPTIONS.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setReviewService(tag)}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                            reviewService === tag
+                              ? "bg-gold-500 text-white"
+                              : "border border-white/15 bg-white/5 text-neutral-300 hover:bg-white/12"
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div>
+                      <textarea
+                        rows={3}
+                        required
+                        maxLength={500}
+                        value={reviewText}
+                        onChange={(e) => setReviewText(e.target.value)}
+                        placeholder="Share what you loved about your tiffin curries, biryani, or catering trays… *"
+                        className="w-full rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs text-white placeholder:text-neutral-400 outline-none focus:border-gold-400"
+                      />
+                    </div>
+
+                    {reviewError && (
+                      <p className="text-[11px] font-semibold text-red-300">
+                        {reviewError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isSubmittingReview}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-uber-500 px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-uber-600 disabled:opacity-60"
+                    >
+                      {isSubmittingReview ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Posting Review…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Post Review Live</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                {/* Live Reviews List (Text Reviews + Admin Screenshot Reviews Together) */}
+                <div className="mt-4 max-h-[285px] space-y-2.5 overflow-y-auto pr-1">
+                  {liveReviews.length > 0 ? (
+                    liveReviews.map((review) => {
+                      const hasImage = Boolean(review.image_url?.trim());
+                      const isDynamic =
+                        review.image_url?.startsWith("/uploads/") ||
+                        review.image_url?.startsWith("/api/uploads/");
+
+                      return (
+                        <article
+                          key={review.id}
+                          className="rounded-xl border border-white/10 bg-navy-900/75 p-3.5 transition hover:border-gold-400/35"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-xs font-bold text-white">
+                                  {review.customer_name || "Verified Family"}
+                                </span>
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold-500/15 px-2 py-0.5 text-[9px] font-bold text-gold-300">
+                                  <Sparkles className="h-2.5 w-2.5" />
+                                  {review.service_type || "Verified Family"}
+                                </span>
+                              </div>
+                              <div className="mt-1 flex items-center gap-0.5">
+                                {Array.from({
+                                  length: Math.min(
+                                    5,
+                                    Math.max(1, review.rating || 5)
+                                  ),
+                                }).map((_, i) => (
+                                  <Star
+                                    key={i}
+                                    className="h-3 w-3 fill-gold-400 text-gold-400"
+                                  />
+                                ))}
+                              </div>
+                            </div>
+
+                            {hasImage && (
+                              <button
+                                type="button"
+                                onClick={() => setLightboxReview(review)}
+                                className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/20 bg-navy-950"
+                                title="View full review screenshot"
+                              >
+                                <Image
+                                  src={review.image_url}
+                                  alt={`Review by ${review.customer_name || "Customer"}`}
+                                  fill
+                                  unoptimized={isDynamic}
+                                  sizes="48px"
+                                  className="object-cover"
+                                />
+                                <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100">
+                                  <ZoomIn className="h-3.5 w-3.5 text-white" />
+                                </span>
+                              </button>
+                            )}
+                          </div>
+
+                          {review.caption && (
+                            <p className="mt-2 text-xs leading-relaxed text-neutral-200">
+                              &ldquo;{review.caption}&rdquo;
+                            </p>
+                          )}
+                        </article>
+                      );
+                    })
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-white/15 py-8 text-center text-xs text-neutral-400">
+                      Be the first to share a review of Royal Bawarchi!
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -511,28 +684,23 @@ export function KitchenShowcaseSection({
             onClick={() => setActiveVideoIndex(null)}
           />
 
-          {/* Prev / Next Reel Arrows (Desktop) */}
           {activeVideos.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveVideoIndex(
-                    (activeVideoIndex - 1 + activeVideos.length) %
-                      activeVideos.length
-                  )
-                }
-                aria-label="Previous preparation video"
-                className="relative z-20 mr-3 hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition hover:bg-gold-500 sm:flex"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveVideoIndex(
+                  (activeVideoIndex - 1 + activeVideos.length) %
+                    activeVideos.length
+                )
+              }
+              aria-label="Previous preparation video"
+              className="relative z-20 mr-3 hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition hover:bg-gold-500 sm:flex"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
           )}
 
-          {/* Vertical Reel Frame */}
           <div className="relative z-20 flex max-h-[90vh] w-full max-w-[390px] flex-col overflow-hidden rounded-3xl border border-gold-400/40 bg-navy-950 shadow-2xl">
-            {/* Top Cinema Controls */}
             <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 bg-gradient-to-b from-black/80 via-black/40 to-transparent p-3.5">
               <div className="flex items-center gap-2">
                 <span className="rounded-full border border-gold-400/50 bg-navy-950/75 px-2.5 py-0.5 text-[10px] font-bold text-gold-400">
@@ -562,7 +730,6 @@ export function KitchenShowcaseSection({
               </button>
             </div>
 
-            {/* Real Enhanced Kitchen Video */}
             <div
               onClick={togglePlayPause}
               className="relative aspect-[9/16] max-h-[75vh] w-full cursor-pointer bg-black"
@@ -596,9 +763,7 @@ export function KitchenShowcaseSection({
               )}
             </div>
 
-            {/* Bottom Progress Bar + Info & Mobile Switcher */}
             <div className="bg-navy-950 p-4">
-              {/* Thin Gold Progress Track */}
               <div className="mb-3 h-1 w-full overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-gold-500 to-amber-300 transition-all duration-150"
@@ -632,7 +797,6 @@ export function KitchenShowcaseSection({
                 </button>
               </div>
 
-              {/* Mobile Reel Switcher */}
               {activeVideos.length > 1 && (
                 <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 sm:hidden">
                   <button
@@ -683,7 +847,7 @@ export function KitchenShowcaseSection({
       )}
 
       {/* ================= REVIEW SCREENSHOT ZOOM LIGHTBOX ================= */}
-      {lightboxReview && (
+      {lightboxReview && lightboxReview.image_url?.trim() && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/90 p-4 backdrop-blur-sm"
           role="dialog"
