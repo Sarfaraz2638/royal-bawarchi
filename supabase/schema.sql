@@ -112,13 +112,17 @@ create table if not exists public.catering_quotes (
   created_at timestamptz not null default now()
 );
 
--- 7. Kitchen Dispatch Settings (Google Maps Route Origin & Driver WhatsApp)
+-- 7. Kitchen Dispatch & Payment Settings (Interac e-Transfer Email, Route Origin & Driver WhatsApp)
 create table if not exists public.kitchen_settings (
   id text primary key default 'default',
   kitchen_origin_address text not null default '',
   driver_whatsapp_number text not null default '',
+  interac_email text not null default 'ahmedkhanmohammed6@gmail.com',
   updated_at timestamptz not null default now()
 );
+
+alter table public.kitchen_settings
+  add column if not exists interac_email text not null default 'ahmedkhanmohammed6@gmail.com';
 
 -- 8. Kitchen Preparation Videos (Admin-managed showcase reels)
 create table if not exists public.preparation_videos (
@@ -208,6 +212,10 @@ create policy "Public can read preparation_videos"
 drop policy if exists "Public can read customer_reviews" on public.customer_reviews;
 create policy "Public can read customer_reviews"
   on public.customer_reviews for select using (true);
+
+drop policy if exists "Public can read kitchen_settings" on public.kitchen_settings;
+create policy "Public can read kitchen_settings"
+  on public.kitchen_settings for select using (true);
 
 -- Public can submit catering quote requests & direct reviews from storefront
 drop policy if exists "Public can submit catering_quotes" on public.catering_quotes;

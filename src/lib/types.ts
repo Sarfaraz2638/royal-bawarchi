@@ -90,7 +90,7 @@ export interface TiffinOrderRecord {
   duration: TiffinDuration;
   non_veg_pro: boolean;
   total_amount_cents: number;
-  status: "pending" | "paid" | "demo_paid";
+  status: "pending" | "paid" | "demo_paid" | "interac_pending";
   delivery_status?: TiffinDeliveryStatus;
   source?: "web" | "manual";
   week_label: string;
@@ -125,6 +125,7 @@ export interface KitchenSettings {
   id: string;
   kitchen_origin_address: string;
   driver_whatsapp_number: string;
+  interac_email: string;
   updated_at: string;
 }
 

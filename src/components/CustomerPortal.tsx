@@ -16,7 +16,6 @@ import { TiffinTab } from "./TiffinTab";
 
 interface CustomerPortalProps {
   data: LivePortalData;
-  stripeLiveMode: boolean;
   initialTab?: PortalTab;
   isAdmin?: boolean;
   initialHasAccess?: boolean;
@@ -24,7 +23,6 @@ interface CustomerPortalProps {
 
 export function CustomerPortal({
   data,
-  stripeLiveMode,
   initialTab = "tiffin",
   isAdmin = false,
   initialHasAccess = false,
@@ -169,7 +167,7 @@ export function CustomerPortal({
             week={data.week}
             tuesdayItems={data.tuesdayItems}
             fridayItems={data.fridayItems}
-            stripeLiveMode={stripeLiveMode}
+            interacEmail={data.interacEmail}
           />
         ) : (
           <CateringTab

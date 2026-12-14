@@ -92,6 +92,7 @@ export interface LivePortalData {
   mediaAssets: MediaAsset[];
   preparationVideos: PreparationVideo[];
   customerReviews: CustomerReview[];
+  interacEmail: string;
   storageMode: "supabase" | "local";
 }
 
@@ -126,7 +127,7 @@ function shapePortalData(
     | "mediaAssets"
     | "preparationVideos"
     | "customerReviews"
-  >,
+  > & { kitchenSettings?: Partial<KitchenSettings> },
   storageMode: "supabase" | "local"
 ): LivePortalData {
   const sortedTiffin = [...snapshot.tiffinItems].sort(
@@ -151,6 +152,10 @@ function shapePortalData(
     (a, b) => a.sort_order - b.sort_order
   );
 
+  const interacEmail =
+    snapshot.kitchenSettings?.interac_email?.trim() ||
+    INITIAL_STORE_SNAPSHOT.kitchenSettings.interac_email;
+
   return {
     week: resolveWeekDates(snapshot.week),
     tuesdayItems,
@@ -161,6 +166,7 @@ function shapePortalData(
     mediaAssets: snapshot.mediaAssets,
     preparationVideos,
     customerReviews,
+    interacEmail,
     storageMode,
   };
 }
@@ -170,8 +176,15 @@ export async function getLivePortalData(): Promise<LivePortalData> {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       try {
-        const [weekRes, tiffinRes, cateringRes, mediaRes, videosRes, reviewsRes] =
-          await Promise.all([
+        const [
+          weekRes,
+          tiffinRes,
+          cateringRes,
+          mediaRes,
+          videosRes,
+          reviewsRes,
+          settingsRes,
+        ] = await Promise.all([
             supabase
               .from("tiffin_weeks")
               .select("*")
@@ -197,6 +210,11 @@ export async function getLivePortalData(): Promise<LivePortalData> {
               .from("customer_reviews")
               .select("*")
               .order("sort_order", { ascending: true }),
+            supabase
+              .from("kitchen_settings")
+              .select("*")
+              .eq("id", "default")
+              .maybeSingle(),
           ]);
 
         if (
@@ -224,6 +242,10 @@ export async function getLivePortalData(): Promise<LivePortalData> {
                 !reviewsRes.error && reviewsRes.data
                   ? (reviewsRes.data as CustomerReview[])
                   : fallback.customerReviews,
+              kitchenSettings:
+                !settingsRes.error && settingsRes.data
+                  ? (settingsRes.data as KitchenSettings)
+                  : fallback.kitchenSettings,
             },
             "supabase"
           );
@@ -963,6 +985,9 @@ export async function saveKitchenSettings(
     id: "default",
     kitchen_origin_address: (settings.kitchen_origin_address || "").trim(),
     driver_whatsapp_number: (settings.driver_whatsapp_number || "").trim(),
+    interac_email:
+      (settings.interac_email || "").trim() ||
+      INITIAL_STORE_SNAPSHOT.kitchenSettings.interac_email,
     updated_at: now,
   };
 

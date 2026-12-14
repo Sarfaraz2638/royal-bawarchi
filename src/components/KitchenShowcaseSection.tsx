@@ -72,7 +72,7 @@ function ReelPreviewCard({
       onClick={onOpen}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-gold-400/30 bg-navy-900 text-left shadow-xl shadow-black/30 transition-all duration-300 hover:-translate-y-1 hover:border-gold-400/80 hover:shadow-2xl hover:shadow-gold-500/15 focus:outline-none focus:ring-2 focus:ring-gold-400"
+      className="group relative flex w-[205px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-gold-400/30 bg-navy-900 text-left shadow-xl shadow-black/30 transition-all duration-300 hover:-translate-y-1 hover:border-gold-400/80 hover:shadow-2xl hover:shadow-gold-500/15 focus:outline-none focus:ring-2 focus:ring-gold-400 sm:w-[218px] lg:w-[224px]"
     >
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-navy-950">
         {hasPoster ? (
@@ -81,8 +81,8 @@ function ReelPreviewCard({
             alt={video.title}
             fill
             unoptimized={isDynamicPoster}
-            sizes="(max-width: 640px) 92vw, (max-width: 1024px) 30vw, 240px"
-            className={`object-cover transition-all duration-500 ${
+            sizes="(max-width: 640px) 220px, 240px"
+            className={`object-cover object-top transition-all duration-500 ${
               isHovered ? "scale-105 opacity-25" : "scale-100 opacity-100"
             }`}
           />
@@ -179,6 +179,13 @@ export function KitchenShowcaseSection({
   const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(0);
   const modalVideoRef = useRef<HTMLVideoElement | null>(null);
+  const reelStripRef = useRef<HTMLDivElement | null>(null);
+
+  function scrollReels(dir: -1 | 1) {
+    const el = reelStripRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 245, behavior: "smooth" });
+  }
 
   const [lightboxReview, setLightboxReview] = useState<CustomerReview | null>(
     null
@@ -365,9 +372,9 @@ export function KitchenShowcaseSection({
 
           {/* Side-by-Side Luxury Grid: Preparation Videos (Left) + Direct Customer Reviews (Right) */}
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-            {/* LEFT: Editorial Preparation Video Reels */}
-            <div className="lg:col-span-7">
-              <div className="mb-4 flex items-center justify-between gap-2">
+            {/* LEFT: Horizontal Left-to-Right Scrollable Preparation Video Reels (Chef Focus First) */}
+            <div className="min-w-0 lg:col-span-7">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-gold-400/40 bg-gold-500/15 text-gold-400">
                     <Play className="h-4 w-4 fill-current" />
@@ -377,34 +384,58 @@ export function KitchenShowcaseSection({
                       Preparation Videos
                     </h3>
                     <p className="text-[11px] text-neutral-400">
-                      Tap a reel to watch full screen with sound
+                      Crafted live by our Master Chef — scroll left to right &amp; tap with sound
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[11px] font-bold text-gold-300">
-                  {activeVideos.length}{" "}
-                  {activeVideos.length === 1 ? "Reel" : "Reels"}
-                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[11px] font-bold text-gold-300">
+                    {activeVideos.length}{" "}
+                    {activeVideos.length === 1 ? "Reel" : "Reels"}
+                  </span>
+                  {activeVideos.length > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => scrollReels(-1)}
+                        aria-label="Scroll preparation videos left"
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-gold-400/40 bg-white/8 text-gold-300 transition hover:bg-gold-500 hover:text-white"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollReels(1)}
+                        aria-label="Scroll preparation videos right"
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-gold-400/40 bg-white/8 text-gold-300 transition hover:bg-gold-500 hover:text-white"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {activeVideos.length > 0 ? (
-                <div
-                  className={`grid grid-cols-1 gap-4 ${
-                    activeVideos.length === 1
-                      ? "max-w-xs sm:grid-cols-1"
-                      : activeVideos.length === 2
-                        ? "sm:grid-cols-2"
-                        : "sm:grid-cols-3"
-                  }`}
-                >
-                  {activeVideos.map((video, idx) => (
-                    <ReelPreviewCard
-                      key={video.id}
-                      video={video}
-                      index={idx}
-                      onOpen={() => setActiveVideoIndex(idx)}
-                    />
-                  ))}
+                <div className="relative">
+                  <div
+                    ref={reelStripRef}
+                    className="no-scrollbar flex flex-row gap-3.5 overflow-x-auto pb-2 pt-1 snap-x snap-mandatory scroll-smooth"
+                  >
+                    {activeVideos.map((video, idx) => (
+                      <ReelPreviewCard
+                        key={video.id}
+                        video={video}
+                        index={idx}
+                        onOpen={() => setActiveVideoIndex(idx)}
+                      />
+                    ))}
+                  </div>
+                  {/* Subtle Right Scroll Cue Fade */}
+                  {activeVideos.length > 3 && (
+                    <div className="pointer-events-none absolute top-0 right-0 bottom-3 w-10 bg-gradient-to-l from-navy-950/90 to-transparent" />
+                  )}
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-white/20 bg-white/5 p-10 text-center text-xs text-neutral-400">

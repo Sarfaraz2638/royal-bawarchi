@@ -104,46 +104,52 @@ export function buildCateringWhatsAppUrl(
 }
 
 export function buildTiffinPaymentWhatsAppMessage(
-  order: TiffinOrderRecord
+  order: TiffinOrderRecord,
+  interacEmail?: string
 ): string {
   const planName = PLAN_LABELS[order.plan_type].name;
   const sizeName = SIZE_LABELS[order.size].name;
   const durationName = order.duration === "weekly" ? "Weekly" : "Monthly";
-  const amountFormatted = `$${(order.total_amount_cents / 100).toFixed(2)}`;
-  const statusTag =
-    order.status === "demo_paid"
-      ? "Sandbox Test Confirmed"
-      : "Stripe Payment Confirmed";
+  const amountFormatted = `$${(order.total_amount_cents / 100).toFixed(2)} CAD`;
 
   const deliveryFee = DELIVERY_FEE_PRICING[order.duration];
   const lines = [
-    `Hi Royal Bawarchi! I have completed my Tiffin Service payment (${statusTag}).`,
+    `Hi Royal Bawarchi! I have placed my Tiffin Service order via Interac e-Transfer.`,
     "",
     `Plan: ${planName} — ${sizeName} (${durationName})`,
     `Non-Veg Pro Upgrade: ${order.non_veg_pro ? "Yes (All Non-Veg Upgrade)" : "Standard"}`,
     `Delivery Charge: $${deliveryFee} (${durationName})`,
-    `Total Paid: ${amountFormatted}`,
+    `Total Amount: ${amountFormatted}`,
+    `Payment Method: Interac e-Transfer (Canada)`,
+  ];
+
+  if (interacEmail?.trim()) {
+    lines.push(`Interac e-Transfer Email: ${interacEmail.trim()}`);
+  }
+
+  lines.push(
     `Starting Menu: ${order.week_label}`,
     `Delivery Schedule: 3 Curries Tuesday + 3 Curries Friday`,
     "",
     `Customer: ${order.customer_name}`,
     `Phone: ${order.customer_phone}`,
     `Email: ${order.customer_email}`,
-    `Delivery Address: ${order.delivery_address}`,
-  ];
+    `Delivery Address: ${order.delivery_address}`
+  );
 
   if (order.delivery_notes?.trim()) {
     lines.push(`Delivery Notes: ${order.delivery_notes.trim()}`);
   }
 
-  lines.push(`Payment Ref: ${order.stripe_session_id}`);
+  lines.push(`Order / Interac Ref: ${order.stripe_session_id}`);
   return lines.join("\n");
 }
 
 export function buildTiffinPaymentWhatsAppUrl(
-  order: TiffinOrderRecord
+  order: TiffinOrderRecord,
+  interacEmail?: string
 ): string {
-  const text = buildTiffinPaymentWhatsAppMessage(order);
+  const text = buildTiffinPaymentWhatsAppMessage(order, interacEmail);
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 

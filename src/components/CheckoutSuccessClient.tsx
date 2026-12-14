@@ -5,32 +5,39 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  Building2,
   CalendarDays,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
+  Mail,
   MessageCircle,
   PauseCircle,
-  Sparkles,
 } from "lucide-react";
 import { DELIVERY_FEE_PRICING, PLAN_LABELS, SIZE_LABELS } from "@/lib/pricing";
 import type { TiffinOrderRecord } from "@/lib/types";
 import {
   buildTiffinPaymentWhatsAppMessage,
   buildTiffinPaymentWhatsAppUrl,
+  PUBLIC_PHONE_DISPLAY,
 } from "@/lib/whatsapp";
 
 interface CheckoutSuccessClientProps {
   order: TiffinOrderRecord;
+  interacEmail: string;
 }
 
-export function CheckoutSuccessClient({ order }: CheckoutSuccessClientProps) {
-  const whatsappUrl = buildTiffinPaymentWhatsAppUrl(order);
-  const whatsappMessage = buildTiffinPaymentWhatsAppMessage(order);
+export function CheckoutSuccessClient({
+  order,
+  interacEmail,
+}: CheckoutSuccessClientProps) {
+  const whatsappUrl = buildTiffinPaymentWhatsAppUrl(order, interacEmail);
+  const whatsappMessage = buildTiffinPaymentWhatsAppMessage(order, interacEmail);
 
-  const [autoRedirectEnabled, setAutoRedirectEnabled] = useState(
-    order.status === "paid"
-  );
-  const [countdown, setCountdown] = useState(6);
+  const [autoRedirectEnabled, setAutoRedirectEnabled] = useState(true);
+  const [countdown, setCountdown] = useState(8);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   useEffect(() => {
     if (!autoRedirectEnabled) return;
@@ -42,7 +49,17 @@ export function CheckoutSuccessClient({ order }: CheckoutSuccessClientProps) {
     return () => clearTimeout(timer);
   }, [autoRedirectEnabled, countdown, whatsappUrl]);
 
-  const amountFormatted = `$${(order.total_amount_cents / 100).toFixed(2)}`;
+  async function handleCopyEmail() {
+    try {
+      await navigator.clipboard.writeText(interacEmail);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2200);
+    } catch {
+      // Ignore
+    }
+  }
+
+  const amountFormatted = `$${(order.total_amount_cents / 100).toFixed(2)} CAD`;
 
   return (
     <div className="min-h-screen bg-cream-50 px-4 py-10 sm:px-6 lg:px-8">
@@ -62,24 +79,63 @@ export function CheckoutSuccessClient({ order }: CheckoutSuccessClientProps) {
               <CheckCircle2 className="h-9 w-9" />
             </div>
 
-            {order.status === "demo_paid" && (
-              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gold-500/20 px-3 py-1 text-[11px] font-bold text-gold-400">
-                <Sparkles className="h-3.5 w-3.5" />
-                Sandbox Test Mode — Payment Simulated
-              </span>
-            )}
+            <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-bold text-amber-300">
+              <Building2 className="h-3.5 w-3.5" />
+              Canadian Interac e-Transfer Order Saved
+            </span>
 
             <h1 className="mt-3 font-serif text-2xl font-bold sm:text-3xl">
-              Tiffin Subscription Confirmed!
+              Tiffin Order Received!
             </h1>
             <p className="mt-1.5 text-sm text-neutral-300">
-              Thank you, <strong className="text-white">{order.customer_name}</strong>.
-              Complete your final step by sending your receipt to our kitchen on
-              WhatsApp so we lock in your Tuesday &amp; Friday delivery route.
+              Thank you,{" "}
+              <strong className="text-white">{order.customer_name}</strong>. Send
+              your Interac e-Transfer (if not sent yet) and tap below to confirm
+              on WhatsApp so we lock in your Tuesday &amp; Friday delivery route.
             </p>
           </div>
 
           <div className="space-y-6 p-6 sm:p-8">
+            {/* Interac e-Transfer Reminder Card */}
+            <div className="rounded-2xl border border-gold-500/35 bg-navy-950 p-4 text-white">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-amber-300" />
+                  <div>
+                    <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                      Interac e-Transfer Email
+                    </p>
+                    <p className="font-mono text-sm font-bold text-white">
+                      {interacEmail}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-navy-950 transition hover:bg-amber-300"
+                >
+                  {copiedEmail ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy Email</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="mt-2 border-t border-white/10 pt-2 text-xs text-neutral-300">
+                Amount to Transfer:{" "}
+                <strong className="text-amber-300">{amountFormatted}</strong>{" "}
+                (include <strong className="text-white">{order.customer_name}</strong>{" "}
+                in the e-Transfer message)
+              </p>
+            </div>
+
             {/* Primary WhatsApp Confirmation Action */}
             <div className="rounded-2xl border-2 border-uber-500/35 bg-uber-100/50 p-5 text-center">
               <a
@@ -89,14 +145,14 @@ export function CheckoutSuccessClient({ order }: CheckoutSuccessClientProps) {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-uber-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-uber-500/25 transition hover:bg-uber-600 sm:w-auto sm:px-8"
               >
                 <MessageCircle className="h-5 w-5" />
-                <span>Send Confirmation to WhatsApp (+1 437-365-3933)</span>
+                <span>Send Confirmation on WhatsApp ({PUBLIC_PHONE_DISPLAY})</span>
                 <ExternalLink className="h-4 w-4" />
               </a>
 
               {autoRedirectEnabled && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs text-emerald-900">
                   <span>
-                    Redirecting automatically to WhatsApp in{" "}
+                    Opening WhatsApp automatically in{" "}
                     <strong>{countdown}s</strong>…
                   </span>
                   <button
@@ -169,7 +225,7 @@ export function CheckoutSuccessClient({ order }: CheckoutSuccessClientProps) {
                 </div>
                 <div>
                   <dt className="font-semibold text-neutral-500">
-                    Payment Reference
+                    Interac / Order Reference
                   </dt>
                   <dd className="mt-0.5 truncate font-mono text-[11px] text-neutral-700">
                     {order.stripe_session_id}

@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import {
+  Building2,
   Check,
   CheckCircle2,
-  CreditCard,
+  Copy,
   Flame,
   Loader2,
-  Lock,
+  Mail,
   MessageCircle,
   ShieldCheck,
   Sparkles,
@@ -26,15 +27,16 @@ import type {
   TiffinPlanType,
   TiffinSize,
 } from "@/lib/types";
+import { PUBLIC_PHONE_DISPLAY } from "@/lib/whatsapp";
 
 interface TiffinConfiguratorProps {
   weekLabel: string;
-  stripeLiveMode: boolean;
+  interacEmail: string;
 }
 
 export function TiffinConfigurator({
   weekLabel,
-  stripeLiveMode,
+  interacEmail,
 }: TiffinConfiguratorProps) {
   const [planType, setPlanType] = useState<TiffinPlanType>("full_meal");
   const [size, setSize] = useState<TiffinSize>("large");
@@ -46,7 +48,11 @@ export function TiffinConfigurator({
   const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
+  const [interacReference, setInteracReference] = useState("");
 
+  const [copiedField, setCopiedField] = useState<"email" | "amount" | null>(
+    null
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -57,7 +63,17 @@ export function TiffinConfigurator({
     nonVegPro,
   });
 
-  async function handleCheckout(e: React.FormEvent) {
+  async function copyToClipboard(text: string, field: "email" | "amount") {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2200);
+    } catch {
+      // Fallback ignored cleanly
+    }
+  }
+
+  async function handleInteracOrder(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -67,13 +83,15 @@ export function TiffinConfigurator({
       !customerEmail.trim() ||
       !deliveryAddress.trim()
     ) {
-      setErrorMsg("Please fill in your name, phone, email, and delivery address.");
+      setErrorMsg(
+        "Please fill in your name, phone, email, and delivery address."
+      );
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/checkout/stripe", {
+      const res = await fetch("/api/tiffin/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -87,18 +105,21 @@ export function TiffinConfigurator({
           customerEmail: customerEmail.trim(),
           deliveryAddress: deliveryAddress.trim(),
           deliveryNotes: deliveryNotes.trim(),
+          interacReference: interacReference.trim(),
         }),
       });
 
       const data = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !data.url) {
-        throw new Error(data.error || "Unable to initiate Stripe checkout.");
+        throw new Error(data.error || "Unable to submit your tiffin order.");
       }
 
       window.location.href = data.url;
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Something went wrong. Please retry."
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please retry."
       );
       setIsSubmitting(false);
     }
@@ -377,9 +398,9 @@ export function TiffinConfigurator({
                     </span>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-neutral-600">
-                    Upgrade your weekly vegetarian curries to premium chef-selected
-                    Non-Veg Nawabi dishes across both Tuesday &amp; Friday
-                    deliveries. (+$15/wk or +$40/mo)
+                    Upgrade your weekly vegetarian curries to premium
+                    chef-selected Non-Veg Nawabi dishes across both Tuesday
+                    &amp; Friday deliveries. (+$15/wk or +$40/mo)
                   </p>
                 </div>
               </div>
@@ -399,10 +420,10 @@ export function TiffinConfigurator({
           </div>
         </div>
 
-        {/* Right: Sticky Summary + Delivery Info + Stripe Checkout */}
+        {/* Right: Sticky Summary + Canadian Interac e-Transfer + Delivery Info */}
         <div className="lg:col-span-5">
           <form
-            onSubmit={handleCheckout}
+            onSubmit={handleInteracOrder}
             className="sticky top-24 rounded-3xl border border-navy-900/10 bg-cream-100/70 p-5 sm:p-6"
           >
             <h3 className="font-serif text-xl font-bold text-navy-900">
@@ -430,7 +451,8 @@ export function TiffinConfigurator({
 
               <div className="flex items-center justify-between text-neutral-700">
                 <span>
-                  Delivery Charge ({duration === "weekly" ? "Weekly" : "Monthly"})
+                  Delivery Charge (
+                  {duration === "weekly" ? "Weekly" : "Monthly"})
                 </span>
                 <span className="font-bold text-navy-900">
                   +${pricing.deliveryFee}
@@ -444,7 +466,7 @@ export function TiffinConfigurator({
                 </span>
               </div>
 
-              <div className="border-t border-neutral-100 pt-3 flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between border-t border-neutral-100 pt-3">
                 <span className="text-base font-bold text-navy-900">
                   Total Due
                 </span>
@@ -453,10 +475,101 @@ export function TiffinConfigurator({
                     ${pricing.totalPrice}
                   </span>
                   <span className="ml-1 text-xs font-medium text-neutral-500">
-                    {pricing.durationUnit}
+                    CAD {pricing.durationUnit}
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* Canadian Interac e-Transfer Payment Card */}
+            <div className="mt-4 overflow-hidden rounded-2xl border border-gold-500/40 bg-navy-950 p-4 text-white shadow-md">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400 text-navy-950">
+                    <Building2 className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-extrabold tracking-wide text-amber-300 uppercase">
+                      Interac e-Transfer
+                    </p>
+                    <p className="text-[10px] text-neutral-300">
+                      Canada Bank Transfer (CAD)
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                  Zero Card Fees
+                </span>
+              </div>
+
+              {/* Copyable Interac Email */}
+              <div className="mt-3 rounded-xl border border-white/15 bg-white/8 p-3">
+                <p className="text-[10px] font-semibold tracking-wider text-neutral-300 uppercase">
+                  Send Interac e-Transfer To
+                </p>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span className="truncate font-mono text-xs font-bold text-white">
+                      {interacEmail}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(interacEmail, "email")}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold text-navy-950 transition hover:bg-amber-300"
+                  >
+                    {copiedField === "email" ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
+                  <span className="text-neutral-300">Exact Amount:</span>
+                  <div className="flex items-center gap-2">
+                    <strong className="font-extrabold text-amber-300">
+                      ${pricing.totalPrice}.00 CAD
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyToClipboard(`${pricing.totalPrice}.00`, "amount")
+                      }
+                      className="text-[10px] font-semibold text-neutral-300 underline hover:text-white"
+                    >
+                      {copiedField === "amount" ? "Copied!" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <ol className="mt-3 space-y-1 text-[11px] leading-relaxed text-neutral-200">
+                <li>
+                  1. Send{" "}
+                  <strong className="text-white">
+                    ${pricing.totalPrice}.00 CAD
+                  </strong>{" "}
+                  via Interac e-Transfer to{" "}
+                  <strong className="text-amber-300">{interacEmail}</strong>.
+                </li>
+                <li>
+                  2. Include your <strong className="text-white">Full Name</strong>{" "}
+                  in the e-Transfer message.
+                </li>
+                <li>
+                  3. Submit below to lock in your delivery route &amp; confirm
+                  on WhatsApp.
+                </li>
+              </ol>
             </div>
 
             {/* Delivery Details */}
@@ -524,6 +637,19 @@ export function TiffinConfigurator({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-neutral-700">
+                  Interac Reference # / Sender Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={interacReference}
+                  onChange={(e) => setInteracReference(e.target.value)}
+                  placeholder="e.g. Sent from Ayesha K. or Ref #123456"
+                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition focus:border-navy-900 focus:ring-2 focus:ring-navy-900/10"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-neutral-700">
                   Spice Preference / Drop-off Notes (Optional)
                 </label>
                 <input
@@ -545,43 +671,33 @@ export function TiffinConfigurator({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-navy-900/20 transition hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-uber-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-uber-500/25 transition hover:bg-uber-600 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Preparing Secure Checkout…</span>
+                  <span>Confirming Tiffin Order…</span>
                 </>
               ) : (
                 <>
-                  <CreditCard className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4" />
                   <span>
-                    Pay ${pricing.totalPrice} with Stripe
+                    Confirm ${pricing.totalPrice} Interac Order &amp; WhatsApp
                   </span>
                 </>
               )}
             </button>
 
-            <div className="mt-3.5 space-y-1.5 text-center text-[11px] text-neutral-500">
+            <div className="mt-3.5 space-y-1 text-center text-[11px] text-neutral-500">
               <p className="inline-flex items-center justify-center gap-1.5">
-                <Lock className="h-3 w-3 text-uber-600" />
+                <ShieldCheck className="h-3.5 w-3.5 text-uber-600" />
                 <span>
-                  256-bit SSL Stripe Checkout • Instant WhatsApp confirmation
+                  Direct Canadian Interac e-Transfer • Instant WhatsApp receipt
                 </span>
               </p>
-              <p className="inline-flex items-center justify-center gap-1 text-neutral-500">
-                <MessageCircle className="h-3 w-3 text-uber-600" />
-                <span>
-                  After payment, you&apos;ll confirm directly on WhatsApp (+1 437-365-3933)
-                </span>
+              <p className="text-neutral-500">
+                Need help? Call or WhatsApp {PUBLIC_PHONE_DISPLAY}
               </p>
-              {!stripeLiveMode && (
-                <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
-                  <ShieldCheck className="mr-1 inline h-3.5 w-3.5" />
-                  Sandbox Preview Mode active (add <code>STRIPE_SECRET_KEY</code>{" "}
-                  for live Stripe charges)
-                </p>
-              )}
             </div>
           </form>
         </div>

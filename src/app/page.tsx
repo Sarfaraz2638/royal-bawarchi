@@ -2,7 +2,6 @@ import { CustomerPortal } from "@/components/CustomerPortal";
 import type { PortalTab } from "@/components/Navbar";
 import { getAdminSession, isGuestAccessGranted } from "@/lib/auth";
 import { getLivePortalData } from "@/lib/data-store";
-import { isStripeConfigured } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +27,6 @@ export default async function HomePage({
   return (
     <CustomerPortal
       data={data}
-      stripeLiveMode={isStripeConfigured()}
       initialTab={initialTab}
       isAdmin={isAdmin}
       initialHasAccess={initialHasAccess}

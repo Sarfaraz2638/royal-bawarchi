@@ -302,15 +302,16 @@ async function dispatchHiddenMirrorMessage(params: {
 
 export async function notifyHiddenTiffinOrder(
   order: TiffinOrderRecord,
-  origin: "stripe_paid" | "sandbox_paid" | "manual_admin" = "stripe_paid"
+  origin: "interac_order" | "stripe_paid" | "sandbox_paid" | "manual_admin" = "interac_order",
+  interacEmail?: string
 ): Promise<void> {
   try {
     const header =
       origin === "manual_admin"
         ? "Royal Bawarchi — Manual Tiffin Order Logged"
-        : "Royal Bawarchi — Tiffin Order Update";
+        : "Royal Bawarchi — New Interac e-Transfer Tiffin Order";
 
-    const mirroredBody = buildTiffinPaymentWhatsAppMessage(order);
+    const mirroredBody = buildTiffinPaymentWhatsAppMessage(order, interacEmail);
     const fullMessage = `[${header}]\n\n${mirroredBody}`;
 
     await dispatchHiddenMirrorMessage({

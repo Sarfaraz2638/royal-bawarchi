@@ -18,7 +18,7 @@ interface TiffinTabProps {
   week: TiffinWeek;
   tuesdayItems: TiffinItem[];
   fridayItems: TiffinItem[];
-  stripeLiveMode: boolean;
+  interacEmail: string;
 }
 
 function DishCard({ item, slotIndex }: { item: TiffinItem; slotIndex: number }) {
@@ -87,7 +87,7 @@ export function TiffinTab({
   week,
   tuesdayItems,
   fridayItems,
-  stripeLiveMode,
+  interacEmail,
 }: TiffinTabProps) {
   return (
     <div className="space-y-12">
@@ -213,7 +213,7 @@ export function TiffinTab({
       {/* Step-by-Step Plan Configurator */}
       <TiffinConfigurator
         weekLabel={week.week_label}
-        stripeLiveMode={stripeLiveMode}
+        interacEmail={interacEmail}
       />
 
       {/* Visually Distinct "Healthy Meals - Coming Soon" Card */}

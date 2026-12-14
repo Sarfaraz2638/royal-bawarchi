@@ -13,12 +13,15 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       kitchen_origin_address?: string;
       driver_whatsapp_number?: string;
+      interac_email?: string;
     };
 
     const saved = await saveKitchenSettings({
       kitchen_origin_address: body.kitchen_origin_address ?? "",
       driver_whatsapp_number: body.driver_whatsapp_number ?? "",
+      interac_email: body.interac_email ?? "",
     });
+    revalidatePath("/");
     revalidatePath("/admin");
     return NextResponse.json({ ok: true, settings: saved });
   } catch (err) {

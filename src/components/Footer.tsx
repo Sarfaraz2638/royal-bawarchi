@@ -80,7 +80,7 @@ export function Footer({ isAdmin = false }: { isAdmin?: boolean }) {
 
         <div className="mt-8 border-t border-white/10 pt-6 text-xs text-neutral-400 flex flex-col justify-between gap-2 sm:flex-row">
           <p>© {new Date().getFullYear()} Royal Bawarchi Caterers. All rights reserved.</p>
-          <p>Stripe Secured Tiffin Subscriptions • Direct WhatsApp Catering Quotes</p>
+          <p>Interac e-Transfer Tiffin Plans • Direct WhatsApp Catering Quotes</p>
         </div>
       </div>
     </footer>

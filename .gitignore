@@ -37,3 +37,4 @@ next-env.d.ts
 
 # Raw source videos (copied cleanly into /public/videos)
 /videos/
+/new videos/

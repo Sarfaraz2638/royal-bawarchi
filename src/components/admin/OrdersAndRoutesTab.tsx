@@ -1212,7 +1212,7 @@ export function OrdersAndRoutesTab({
             <div className="space-y-3 rounded-2xl bg-cream-50 p-3.5 ring-1 ring-black/5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold tracking-wider text-navy-900 uppercase">
-                  Kitchen Start &amp; Driver Settings
+                  Interac Payment &amp; Kitchen Route Settings
                 </span>
                 <button
                   type="button"
@@ -1227,6 +1227,28 @@ export function OrdersAndRoutesTab({
                   )}
                   Save
                 </button>
+              </div>
+
+              <div className="rounded-xl border border-gold-500/30 bg-gold-100/45 p-3">
+                <label className="mb-1 block text-[11px] font-bold text-navy-900">
+                  Interac e-Transfer Email (Shown Live on Customer Tiffin Checkout)
+                </label>
+                <input
+                  type="email"
+                  value={settings.interac_email || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      interac_email: e.target.value,
+                    })
+                  }
+                  placeholder="ahmedkhanmohammed6@gmail.com"
+                  className="w-full rounded-xl border border-gold-500/40 bg-white px-3 py-2 text-xs font-semibold text-navy-900 outline-none focus:border-navy-900"
+                />
+                <p className="mt-1 text-[10px] text-neutral-600">
+                  Edit anytime &amp; click Save — customers immediately see the
+                  updated Interac e-Transfer email on the website.
+                </p>
               </div>
 
               <div>

@@ -558,9 +558,46 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
     id: "default",
     kitchen_origin_address: "Square One, Mississauga, ON",
     driver_whatsapp_number: "",
+    interac_email: "ahmedkhanmohammed6@gmail.com",
     updated_at: NOW,
   },
   preparationVideos: [
+    {
+      id: "vid-chef-royal-haleem",
+      title: "Chef's Royal Haleem",
+      caption:
+        "Master Chef slow-cooking, pounding & hand-garnishing steaming Hyderabadi Haleem in our kitchen.",
+      video_url: "/videos/chef-royal-haleem.mp4",
+      poster_url: "/images/videos/poster-chef-haleem.jpg",
+      duration_label: "0:20",
+      is_active: true,
+      sort_order: 1,
+      created_at: NOW,
+    },
+    {
+      id: "vid-chef-kitchen-tiffin",
+      title: "Chef's Live Kitchen & Tiffins",
+      caption:
+        "Master Chef presenting freshly cooked weekly curries, bubbling cauldrons & royal tiffin spreads.",
+      video_url: "/videos/chef-kitchen-tiffin.mp4",
+      poster_url: "/images/videos/poster-chef-kitchen.jpg",
+      duration_label: "0:21",
+      is_active: true,
+      sort_order: 2,
+      created_at: NOW,
+    },
+    {
+      id: "vid-chef-dum-biryani-craft",
+      title: "Chef's Dum Biryani Craft",
+      caption:
+        "Master Chef stirring the degchi & layering saffron basmati, spiced masala & crispy golden onions.",
+      video_url: "/videos/chef-dum-biryani-craft.mp4",
+      poster_url: "/images/videos/poster-chef-biryani.jpg",
+      duration_label: "0:24",
+      is_active: true,
+      sort_order: 3,
+      created_at: NOW,
+    },
     {
       id: "vid-royal-curry-simmer",
       title: "Slow-Simmered Nawabi Curry",
@@ -570,7 +607,7 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       poster_url: "/images/videos/poster-curry-simmer.jpg",
       duration_label: "0:21",
       is_active: true,
-      sort_order: 1,
+      sort_order: 4,
       created_at: NOW,
     },
     {
@@ -582,7 +619,7 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       poster_url: "/images/videos/poster-biryani-dum.jpg",
       duration_label: "0:12",
       is_active: true,
-      sort_order: 2,
+      sort_order: 5,
       created_at: NOW,
     },
     {
@@ -594,7 +631,7 @@ export const INITIAL_STORE_SNAPSHOT: StoreSnapshot = {
       poster_url: "/images/videos/poster-tiffin-lineup.jpg",
       duration_label: "0:16",
       is_active: true,
-      sort_order: 3,
+      sort_order: 6,
       created_at: NOW,
     },
   ],
