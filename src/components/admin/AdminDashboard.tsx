@@ -518,6 +518,11 @@ export function AdminDashboard({
                     <Cloud className="h-3 w-3 text-uber-500" />
                     Supabase Cloud Live • {session.email}
                   </>
+                ) : initialData.storageMode === "blob" ? (
+                  <>
+                    <Cloud className="h-3 w-3 text-uber-500" />
+                    Vercel Cloud Storage Live • {session.email}
+                  </>
                 ) : (
                   <>
                     <Database className="h-3 w-3 text-gold-400" />

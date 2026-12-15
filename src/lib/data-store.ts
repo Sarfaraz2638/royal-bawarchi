@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { get as blobGet, put as blobPut } from "@vercel/blob";
 import { INITIAL_STORE_SNAPSHOT } from "./seed-data";
 import {
   isSupabaseConfigured,
@@ -25,9 +26,92 @@ import type {
 import { getDynamicDeliveryWeek } from "./week-dates";
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
+const BLOB_STORE_PATH = "state/rb-store-v1.enc";
 const LOCAL_STORE_PATH = IS_VERCEL
   ? path.join("/tmp", "royal-bawarchi", "local-store.json")
   : path.join(process.cwd(), "data", "local-store.json");
+
+export function isVercelBlobConfigured(): boolean {
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  return Boolean(token && token.length > 16);
+}
+
+function getFallbackStorageMode(): "blob" | "local" {
+  return isVercelBlobConfigured() ? "blob" : "local";
+}
+
+function deriveBlobEncryptionKey(): Buffer {
+  const secret =
+    process.env.BLOB_READ_WRITE_TOKEN?.trim() ||
+    process.env.LOCAL_SESSION_SECRET ||
+    "royal-bawarchi-blob-key";
+  return crypto
+    .createHash("sha256")
+    .update(`${secret}|royal-bawarchi-state-v1`)
+    .digest();
+}
+
+function encryptSnapshotPayload(snapshot: StoreSnapshot): string {
+  const key = deriveBlobEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const plaintext = Buffer.from(JSON.stringify(snapshot), "utf8");
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return JSON.stringify({
+    v: 1,
+    iv: iv.toString("base64"),
+    tag: tag.toString("base64"),
+    data: encrypted.toString("base64"),
+  });
+}
+
+function decryptSnapshotPayload(raw: string): Partial<StoreSnapshot> | null {
+  try {
+    const parsed = JSON.parse(raw) as {
+      v?: number;
+      iv?: string;
+      tag?: string;
+      data?: string;
+    };
+    if (parsed.v === 1 && parsed.iv && parsed.tag && parsed.data) {
+      const key = deriveBlobEncryptionKey();
+      const decipher = crypto.createDecipheriv(
+        "aes-256-gcm",
+        key,
+        Buffer.from(parsed.iv, "base64")
+      );
+      decipher.setAuthTag(Buffer.from(parsed.tag, "base64"));
+      const decrypted = Buffer.concat([
+        decipher.update(Buffer.from(parsed.data, "base64")),
+        decipher.final(),
+      ]);
+      return JSON.parse(decrypted.toString("utf8")) as Partial<StoreSnapshot>;
+    }
+    return parsed as Partial<StoreSnapshot>;
+  } catch (err) {
+    console.error("[Royal Bawarchi] Failed decrypting cloud store blob:", err);
+    return null;
+  }
+}
+
+function mergeWithFallback(parsed: Partial<StoreSnapshot>): StoreSnapshot {
+  const fallback = cloneInitialStore();
+  return {
+    week: parsed.week ?? fallback.week,
+    tiffinItems: parsed.tiffinItems ?? fallback.tiffinItems,
+    cateringItems: parsed.cateringItems ?? fallback.cateringItems,
+    mediaAssets: parsed.mediaAssets ?? fallback.mediaAssets,
+    orders: parsed.orders ?? fallback.orders,
+    cateringQuotes: parsed.cateringQuotes ?? fallback.cateringQuotes,
+    kitchenSettings: {
+      ...fallback.kitchenSettings,
+      ...(parsed.kitchenSettings ?? {}),
+    },
+    preparationVideos: parsed.preparationVideos ?? fallback.preparationVideos,
+    customerReviews: parsed.customerReviews ?? fallback.customerReviews,
+  };
+}
 
 export function getLocalUploadsDir(): string {
   return IS_VERCEL
@@ -40,22 +124,46 @@ function cloneInitialStore(): StoreSnapshot {
 }
 
 async function readLocalStore(): Promise<StoreSnapshot> {
+  // Tier 2: Permanent AES-256-GCM Encrypted Vercel Blob Cloud Storage
+  if (isVercelBlobConfigured()) {
+    try {
+      const result = await blobGet(BLOB_STORE_PATH, {
+        access: "public",
+        useCache: false,
+      });
+      if (result && result.statusCode === 200 && result.stream) {
+        const raw = await new Response(result.stream).text();
+        const parsed = decryptSnapshotPayload(raw);
+        if (parsed) {
+          return mergeWithFallback(parsed);
+        }
+      }
+
+      // First boot on an empty Blob store: seed cleanly from INITIAL_STORE_SNAPSHOT
+      const fresh = cloneInitialStore();
+      try {
+        await writeLocalStore(fresh);
+      } catch (seedErr) {
+        console.error(
+          "[Royal Bawarchi] Failed seeding initial Vercel Blob store:",
+          seedErr
+        );
+      }
+      return fresh;
+    } catch (err) {
+      console.error(
+        "[Royal Bawarchi] Vercel Blob read error (serving snapshot):",
+        err
+      );
+      return cloneInitialStore();
+    }
+  }
+
+  // Tier 3: Local dev filesystem fallback
   try {
     const raw = await fs.readFile(LOCAL_STORE_PATH, "utf8");
     const parsed = JSON.parse(raw) as Partial<StoreSnapshot>;
-    const fallback = cloneInitialStore();
-    return {
-      week: parsed.week ?? fallback.week,
-      tiffinItems: parsed.tiffinItems ?? fallback.tiffinItems,
-      cateringItems: parsed.cateringItems ?? fallback.cateringItems,
-      mediaAssets: parsed.mediaAssets ?? fallback.mediaAssets,
-      orders: parsed.orders ?? fallback.orders,
-      cateringQuotes: parsed.cateringQuotes ?? fallback.cateringQuotes,
-      kitchenSettings: parsed.kitchenSettings ?? fallback.kitchenSettings,
-      preparationVideos:
-        parsed.preparationVideos ?? fallback.preparationVideos,
-      customerReviews: parsed.customerReviews ?? fallback.customerReviews,
-    };
+    return mergeWithFallback(parsed);
   } catch {
     const fresh = cloneInitialStore();
     try {
@@ -68,6 +176,18 @@ async function readLocalStore(): Promise<StoreSnapshot> {
 }
 
 async function writeLocalStore(snapshot: StoreSnapshot): Promise<void> {
+  if (isVercelBlobConfigured()) {
+    const encryptedBody = encryptSnapshotPayload(snapshot);
+    await blobPut(BLOB_STORE_PATH, encryptedBody, {
+      access: "public",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "application/octet-stream",
+      cacheControlMaxAge: 0,
+    });
+    return;
+  }
+
   await fs.mkdir(path.dirname(LOCAL_STORE_PATH), { recursive: true });
   await fs.writeFile(
     LOCAL_STORE_PATH,
@@ -93,14 +213,14 @@ export interface LivePortalData {
   preparationVideos: PreparationVideo[];
   customerReviews: CustomerReview[];
   interacEmail: string;
-  storageMode: "supabase" | "local";
+  storageMode: "supabase" | "blob" | "local";
 }
 
 export interface AdminOperationsData {
   tiffinOrders: TiffinOrderRecord[];
   cateringQuotes: CateringQuoteRecord[];
   kitchenSettings: KitchenSettings;
-  storageMode: "supabase" | "local";
+  storageMode: "supabase" | "blob" | "local";
 }
 
 function resolveWeekDates(week: TiffinWeek): TiffinWeek {
@@ -128,7 +248,7 @@ function shapePortalData(
     | "preparationVideos"
     | "customerReviews"
   > & { kitchenSettings?: Partial<KitchenSettings> },
-  storageMode: "supabase" | "local"
+  storageMode: "supabase" | "blob" | "local"
 ): LivePortalData {
   const sortedTiffin = [...snapshot.tiffinItems].sort(
     (a, b) => a.slot_order - b.slot_order
@@ -260,7 +380,7 @@ export async function getLivePortalData(): Promise<LivePortalData> {
   }
 
   const local = await readLocalStore();
-  return shapePortalData(local, "local");
+  return shapePortalData(local, getFallbackStorageMode());
 }
 
 export async function getAdminOperationsData(): Promise<AdminOperationsData> {
@@ -314,7 +434,7 @@ export async function getAdminOperationsData(): Promise<AdminOperationsData> {
       b.created_at.localeCompare(a.created_at)
     ),
     kitchenSettings: local.kitchenSettings,
-    storageMode: "local",
+    storageMode: getFallbackStorageMode(),
   };
 }
 
@@ -407,7 +527,7 @@ export async function publishTiffinMenu(payload: {
     updated_at: now,
   }));
   await writeLocalStore(local);
-  return shapePortalData(local, "local");
+  return shapePortalData(local, getFallbackStorageMode());
 }
 
 export async function publishCateringMenu(
@@ -468,7 +588,7 @@ export async function publishCateringMenu(
     updated_at: now,
   }));
   await writeLocalStore(local);
-  return shapePortalData(local, "local");
+  return shapePortalData(local, getFallbackStorageMode());
 }
 
 export async function publishShowcase(payload: {
@@ -581,7 +701,7 @@ export async function publishShowcase(payload: {
     }));
   }
   await writeLocalStore(local);
-  return shapePortalData(local, "local");
+  return shapePortalData(local, getFallbackStorageMode());
 }
 
 export async function addCustomerReview(
@@ -755,6 +875,30 @@ export async function uploadMediaAsset(params: {
       }
       return asset;
     }
+  }
+
+  if (isVercelBlobConfigured()) {
+    const uploaded = await blobPut(storagePath, params.buffer, {
+      access: "public",
+      addRandomSuffix: false,
+      contentType: params.mimeType,
+    });
+
+    const asset: MediaAsset = {
+      id: `media-${uniqueId}`,
+      name: displayName,
+      url: uploaded.url,
+      storage_path: storagePath,
+      mime_type: params.mimeType,
+      size_bytes: params.buffer.byteLength,
+      category: params.category || "general",
+      created_at: now,
+    };
+
+    const local = await readLocalStore();
+    local.mediaAssets = [asset, ...local.mediaAssets];
+    await writeLocalStore(local);
+    return asset;
   }
 
   const uploadsDir = getLocalUploadsDir();

@@ -38,4 +38,5 @@ next-env.d.ts
 # Raw source videos & local music tracks (mixed cleanly into /public/videos)
 /videos/
 /new videos/
+/insstagram reel/
 /music/
