@@ -441,11 +441,11 @@ export function ShowcaseManagerTab({
             </span>
             <div>
               <h3 className="font-serif text-lg font-bold text-navy-900">
-                Customer Review Screenshots ({reviews.length})
+                Customer Reviews &amp; Screenshots ({reviews.length})
               </h3>
               <p className="text-xs text-neutral-500">
-                Screenshots added here display live right beside your
-                Preparation Videos on the storefront.
+                Manage direct website customer reviews and uploaded review
+                screenshots displayed live beside your Preparation Videos.
               </p>
             </div>
           </div>

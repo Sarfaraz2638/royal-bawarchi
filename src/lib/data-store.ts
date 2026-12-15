@@ -1,7 +1,16 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
-import { get as blobGet, put as blobPut } from "@vercel/blob";
+import {
+  deleteBlobRecord,
+  isVercelBlobConfigured,
+  listBlobRecords,
+  putBlobRecord,
+  readFullBlobSnapshot,
+  syncBlobRecords,
+  uploadPublicBlobMedia,
+  writeBlobConfig,
+} from "./blob-store";
 import { INITIAL_STORE_SNAPSHOT } from "./seed-data";
 import {
   isSupabaseConfigured,
@@ -26,73 +35,12 @@ import type {
 import { getDynamicDeliveryWeek } from "./week-dates";
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
-const BLOB_STORE_PATH = "state/rb-store-v1.enc";
 const LOCAL_STORE_PATH = IS_VERCEL
   ? path.join("/tmp", "royal-bawarchi", "local-store.json")
   : path.join(process.cwd(), "data", "local-store.json");
 
-export function isVercelBlobConfigured(): boolean {
-  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
-  return Boolean(token && token.length > 16);
-}
-
 function getFallbackStorageMode(): "blob" | "local" {
   return isVercelBlobConfigured() ? "blob" : "local";
-}
-
-function deriveBlobEncryptionKey(): Buffer {
-  const secret =
-    process.env.BLOB_READ_WRITE_TOKEN?.trim() ||
-    process.env.LOCAL_SESSION_SECRET ||
-    "royal-bawarchi-blob-key";
-  return crypto
-    .createHash("sha256")
-    .update(`${secret}|royal-bawarchi-state-v1`)
-    .digest();
-}
-
-function encryptSnapshotPayload(snapshot: StoreSnapshot): string {
-  const key = deriveBlobEncryptionKey();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const plaintext = Buffer.from(JSON.stringify(snapshot), "utf8");
-  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return JSON.stringify({
-    v: 1,
-    iv: iv.toString("base64"),
-    tag: tag.toString("base64"),
-    data: encrypted.toString("base64"),
-  });
-}
-
-function decryptSnapshotPayload(raw: string): Partial<StoreSnapshot> | null {
-  try {
-    const parsed = JSON.parse(raw) as {
-      v?: number;
-      iv?: string;
-      tag?: string;
-      data?: string;
-    };
-    if (parsed.v === 1 && parsed.iv && parsed.tag && parsed.data) {
-      const key = deriveBlobEncryptionKey();
-      const decipher = crypto.createDecipheriv(
-        "aes-256-gcm",
-        key,
-        Buffer.from(parsed.iv, "base64")
-      );
-      decipher.setAuthTag(Buffer.from(parsed.tag, "base64"));
-      const decrypted = Buffer.concat([
-        decipher.update(Buffer.from(parsed.data, "base64")),
-        decipher.final(),
-      ]);
-      return JSON.parse(decrypted.toString("utf8")) as Partial<StoreSnapshot>;
-    }
-    return parsed as Partial<StoreSnapshot>;
-  } catch (err) {
-    console.error("[Royal Bawarchi] Failed decrypting cloud store blob:", err);
-    return null;
-  }
 }
 
 function mergeWithFallback(parsed: Partial<StoreSnapshot>): StoreSnapshot {
@@ -124,32 +72,10 @@ function cloneInitialStore(): StoreSnapshot {
 }
 
 async function readLocalStore(): Promise<StoreSnapshot> {
-  // Tier 2: Permanent AES-256-GCM Encrypted Vercel Blob Cloud Storage
+  // Tier 2: Strongly-Consistent Immutable Encrypted Vercel Blob Storage
   if (isVercelBlobConfigured()) {
     try {
-      const result = await blobGet(BLOB_STORE_PATH, {
-        access: "public",
-        useCache: false,
-      });
-      if (result && result.statusCode === 200 && result.stream) {
-        const raw = await new Response(result.stream).text();
-        const parsed = decryptSnapshotPayload(raw);
-        if (parsed) {
-          return mergeWithFallback(parsed);
-        }
-      }
-
-      // First boot on an empty Blob store: seed cleanly from INITIAL_STORE_SNAPSHOT
-      const fresh = cloneInitialStore();
-      try {
-        await writeLocalStore(fresh);
-      } catch (seedErr) {
-        console.error(
-          "[Royal Bawarchi] Failed seeding initial Vercel Blob store:",
-          seedErr
-        );
-      }
-      return fresh;
+      return await readFullBlobSnapshot(cloneInitialStore());
     } catch (err) {
       console.error(
         "[Royal Bawarchi] Vercel Blob read error (serving snapshot):",
@@ -177,13 +103,13 @@ async function readLocalStore(): Promise<StoreSnapshot> {
 
 async function writeLocalStore(snapshot: StoreSnapshot): Promise<void> {
   if (isVercelBlobConfigured()) {
-    const encryptedBody = encryptSnapshotPayload(snapshot);
-    await blobPut(BLOB_STORE_PATH, encryptedBody, {
-      access: "public",
-      allowOverwrite: true,
-      addRandomSuffix: false,
-      contentType: "application/octet-stream",
-      cacheControlMaxAge: 0,
+    await writeBlobConfig({
+      week: snapshot.week,
+      tiffinItems: snapshot.tiffinItems,
+      cateringItems: snapshot.cateringItems,
+      mediaAssets: snapshot.mediaAssets,
+      kitchenSettings: snapshot.kitchenSettings,
+      preparationVideos: snapshot.preparationVideos,
     });
     return;
   }
@@ -701,6 +627,9 @@ export async function publishShowcase(payload: {
     }));
   }
   await writeLocalStore(local);
+  if (isVercelBlobConfigured() && payload.reviews) {
+    await syncBlobRecords("reviews", local.customerReviews);
+  }
   return shapePortalData(local, getFallbackStorageMode());
 }
 
@@ -733,6 +662,10 @@ export async function addCustomerReview(
       if (!error) return normalized;
       console.error("[Royal Bawarchi] Failed saving customer review to Supabase:", error);
     }
+  }
+
+  if (isVercelBlobConfigured()) {
+    return await putBlobRecord("reviews", normalized);
   }
 
   const local = await readLocalStore();
@@ -878,16 +811,16 @@ export async function uploadMediaAsset(params: {
   }
 
   if (isVercelBlobConfigured()) {
-    const uploaded = await blobPut(storagePath, params.buffer, {
-      access: "public",
-      addRandomSuffix: false,
-      contentType: params.mimeType,
+    const publicUrl = await uploadPublicBlobMedia({
+      storagePath,
+      buffer: params.buffer,
+      mimeType: params.mimeType,
     });
 
     const asset: MediaAsset = {
       id: `media-${uniqueId}`,
       name: displayName,
-      url: uploaded.url,
+      url: publicUrl,
       storage_path: storagePath,
       mime_type: params.mimeType,
       size_bytes: params.buffer.byteLength,
@@ -946,6 +879,10 @@ export async function saveTiffinOrder(
     }
   }
 
+  if (isVercelBlobConfigured()) {
+    return await putBlobRecord("tiffin", normalized);
+  }
+
   const local = await readLocalStore();
   const idx = local.orders.findIndex(
     (o) =>
@@ -989,6 +926,13 @@ export async function updateTiffinOrder(
     }
   }
 
+  if (isVercelBlobConfigured()) {
+    const orders = await listBlobRecords<TiffinOrderRecord>("tiffin");
+    const existing = orders.find((o) => o.id === id);
+    if (!existing) return null;
+    return await putBlobRecord("tiffin", { ...existing, ...patch });
+  }
+
   const local = await readLocalStore();
   const idx = local.orders.findIndex((o) => o.id === id);
   if (idx < 0) return null;
@@ -1004,6 +948,11 @@ export async function deleteTiffinOrder(id: string): Promise<void> {
       await supabase.from("tiffin_orders").delete().eq("id", id);
       return;
     }
+  }
+
+  if (isVercelBlobConfigured()) {
+    await deleteBlobRecord("tiffin", id);
+    return;
   }
 
   const local = await readLocalStore();
@@ -1026,8 +975,21 @@ export async function getTiffinOrderBySessionId(
     }
   }
 
+  if (isVercelBlobConfigured()) {
+    const orders = await listBlobRecords<TiffinOrderRecord>("tiffin");
+    return (
+      orders.find(
+        (o) => o.stripe_session_id === sessionId || o.id === sessionId
+      ) ?? null
+    );
+  }
+
   const local = await readLocalStore();
-  return local.orders.find((o) => o.stripe_session_id === sessionId) ?? null;
+  return (
+    local.orders.find(
+      (o) => o.stripe_session_id === sessionId || o.id === sessionId
+    ) ?? null
+  );
 }
 
 export async function saveCateringQuote(
@@ -1056,6 +1018,10 @@ export async function saveCateringQuote(
         return normalized;
       }
     }
+  }
+
+  if (isVercelBlobConfigured()) {
+    return await putBlobRecord("catering", normalized);
   }
 
   const local = await readLocalStore();
@@ -1099,6 +1065,13 @@ export async function updateCateringQuote(
     }
   }
 
+  if (isVercelBlobConfigured()) {
+    const quotes = await listBlobRecords<CateringQuoteRecord>("catering");
+    const existing = quotes.find((q) => q.id === id);
+    if (!existing) return null;
+    return await putBlobRecord("catering", { ...existing, ...patch });
+  }
+
   const local = await readLocalStore();
   const idx = local.cateringQuotes.findIndex((q) => q.id === id);
   if (idx < 0) return null;
@@ -1114,6 +1087,11 @@ export async function deleteCateringQuote(id: string): Promise<void> {
       await supabase.from("catering_quotes").delete().eq("id", id);
       return;
     }
+  }
+
+  if (isVercelBlobConfigured()) {
+    await deleteBlobRecord("catering", id);
+    return;
   }
 
   const local = await readLocalStore();
